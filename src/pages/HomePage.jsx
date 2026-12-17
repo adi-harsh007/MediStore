@@ -1,9 +1,33 @@
-import React, { useState } from 'react';
-import { s, COLORS, CATEGORY_STYLE, DEFAULT_STYLE, API } from '../utils/theme';
-import ProductCard from '../components/ProductCard';
-import { CategoryIcon } from '../components/MedicineArt';
+import React, { useState } from "react";
+import {
+  ArrowRight,
+  UploadSimple,
+  CheckCircle,
+  ShieldCheck,
+  Truck,
+  Heart,
+  Lock,
+  FileText,
+  Sparkle,
+} from "@phosphor-icons/react";
+import { CATEGORY_STYLE, DEFAULT_STYLE, API } from "../utils/theme";
+import ProductCard from "../components/ProductCard";
+import { CategoryIcon } from "../components/MedicineArt";
+import Modal from "../components/ui/Modal";
+import Button from "../components/ui/Button";
+import Badge from "../components/ui/Badge";
 
-export default function HomePage({ products, setPage, setActiveCategory, setSelectedProduct, onAddToCart, categoryData, showToast, wishlist, toggleWishlist }) {
+export default function HomePage({
+  products,
+  setPage,
+  setActiveCategory,
+  setSelectedProduct,
+  onAddToCart,
+  categoryData,
+  showToast,
+  wishlist,
+  toggleWishlist,
+}) {
   const [showRxModal, setShowRxModal] = useState(false);
   const [rxFile, setRxFile] = useState(null);
   const [rxUploading, setRxUploading] = useState(false);
@@ -47,396 +71,386 @@ export default function HomePage({ products, setPage, setActiveCategory, setSele
     setRxError(null);
   };
 
-  const rxModalStyles = {
-    overlay: {
-      position: "fixed", inset: 0, background: "rgba(3, 12, 14, 0.78)", zIndex: 1000,
-      display: "flex", alignItems: "center", justifyContent: "center", backdropFilter: "blur(6px)", padding: 20
-    },
-    modal: {
-      background: COLORS.surface, border: `1px solid ${COLORS.borderStrong}`, borderRadius: 18,
-      padding: 28, width: "100%", maxWidth: 460, boxShadow: "0 24px 64px rgba(0,0,0,0.6)", position: "relative"
-    },
-    closeBtn: {
-      position: "absolute", top: 16, right: 16, background: "rgba(255,255,255,0.05)",
-      border: `1px solid ${COLORS.border}`, borderRadius: 8, width: 32, height: 32,
-      fontSize: 16, cursor: "pointer", color: COLORS.textMuted, lineHeight: 1,
-      display: "flex", alignItems: "center", justifyContent: "center"
-    },
-    title: { fontFamily: "'Space Grotesk', sans-serif", fontSize: 22, fontWeight: 700, marginBottom: 6, color: COLORS.text },
-    sub: { fontSize: 13.5, color: COLORS.textMuted, marginBottom: 20, lineHeight: 1.55 },
-    dropzone: {
-      display: "block", border: `1.5px dashed ${COLORS.borderStrong}`, borderRadius: 12,
-      padding: "32px 20px", textAlign: "center", cursor: "pointer",
-      transition: "border-color 0.2s", background: COLORS.inputBg
-    },
-    dropzoneActive: {
-      display: "block", border: `1.5px dashed ${COLORS.primary}`, borderRadius: 12,
-      padding: "32px 20px", textAlign: "center", cursor: "pointer", background: COLORS.primaryLight
-    },
-    fileName: {
-      display: "flex", alignItems: "center", gap: 8, padding: "10px 14px",
-      background: COLORS.successBg, border: "1px solid rgba(52, 211, 153, 0.3)",
-      borderRadius: 10, marginTop: 14, fontSize: 13, fontWeight: 600, color: COLORS.success
-    },
-    uploadBtn: {
-      background: "linear-gradient(135deg, #2EE6C5 0%, #14B8A6 100%)",
-      color: COLORS.primaryInk, border: "none", borderRadius: 10, padding: "12px",
-      fontSize: 14, fontWeight: 800, cursor: "pointer", width: "100%", marginTop: 16
-    },
-    successBox: { textAlign: "center", padding: "12px 0" },
-    errText: { fontSize: 12.5, color: COLORS.danger, marginTop: 10, fontWeight: 600 },
-  };
-
   return (
-    <div style={s.page}>
+    <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-8 space-y-12">
       {/* Prescription Upload Modal */}
-      {showRxModal && (
-        <div style={rxModalStyles.overlay} onClick={closeRxModal}>
-          <div style={rxModalStyles.modal} onClick={e => e.stopPropagation()}>
-            <button style={rxModalStyles.closeBtn} onClick={closeRxModal}>✕</button>
+      <Modal
+        open={showRxModal}
+        onClose={closeRxModal}
+        title={rxUploaded ? "Prescription Verified & Stored" : "Upload Your Prescription"}
+        subtitle={
+          rxUploaded
+            ? undefined
+            : "Submit a valid clinician prescription for Rx-regulated medications. Accepted: JPG, PNG, WEBP, or PDF."
+        }
+        maxWidth="max-w-md"
+      >
+        {!rxUploaded ? (
+          <div className="space-y-4">
+            <label
+              className={[
+                "block rounded-xl border-2 border-dashed p-7 text-center cursor-pointer transition-colors",
+                rxFile
+                  ? "border-green-600 bg-emerald-50/70"
+                  : "border-slate-300 bg-slate-50 hover:border-sky-600 hover:bg-sky-50/40",
+              ].join(" ")}
+            >
+              <input
+                type="file"
+                accept="image/*,.pdf"
+                className="sr-only"
+                onChange={(e) => {
+                  setRxFile(e.target.files[0]);
+                  setRxError(null);
+                }}
+              />
+              <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-xl bg-white border border-slate-200 text-green-700 shadow-2xs">
+                <UploadSimple size={22} weight="bold" aria-hidden="true" />
+              </div>
+              <div className="text-sm font-bold text-slate-900">Select prescription file</div>
+              <div className="mt-1 text-xs text-slate-500">JPG, PNG, WEBP, or PDF · Encrypted Cloudinary storage</div>
+            </label>
 
-            {!rxUploaded ? (
-              <>
-                <div style={{ fontSize: 11, fontWeight: 700, color: COLORS.primary, textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: 8, fontFamily: "'JetBrains Mono', monospace" }}>
-                  Pharmacist Verification
-                </div>
-                <div style={rxModalStyles.title}>Upload Your Prescription</div>
-                <div style={rxModalStyles.sub}>
-                  Submit a valid clinician prescription for Rx-regulated medications. Accepted formats: JPG, PNG, WEBP, or PDF.
-                </div>
-
-                <label style={rxFile ? rxModalStyles.dropzoneActive : rxModalStyles.dropzone}>
-                  <input
-                    type="file"
-                    accept="image/*,.pdf"
-                    style={{ display: "none" }}
-                    onChange={e => { setRxFile(e.target.files[0]); setRxError(null); }}
-                  />
-                  <div style={{ width: 44, height: 44, borderRadius: 12, background: COLORS.primaryLight, border: `1px solid ${COLORS.borderStrong}`, color: COLORS.primary, display: "flex", alignItems: "center", justifyContent: "center", margin: "0 auto 10px" }}>
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-                      <polyline points="17 8 12 3 7 8" />
-                      <line x1="12" y1="3" x2="12" y2="15" />
-                    </svg>
-                  </div>
-                  <div style={{ fontSize: 14, fontWeight: 700, color: COLORS.text }}>Select prescription file</div>
-                  <div style={{ fontSize: 12, color: COLORS.textMuted, marginTop: 4 }}>JPG, PNG, or PDF · Encrypted Cloudinary storage</div>
-                </label>
-
-                {rxFile && (
-                  <div style={rxModalStyles.fileName}>
-                    <span>✓</span>
-                    <span style={{ flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{rxFile.name}</span>
-                    <span style={{ fontSize: 11.5, color: COLORS.textMuted, fontFamily: "'JetBrains Mono', monospace" }}>{(rxFile.size / 1024).toFixed(0)} KB</span>
-                  </div>
-                )}
-
-                {rxError && <div style={rxModalStyles.errText}>{rxError}</div>}
-
-                <button
-                  className="ms-btn-primary"
-                  style={{ ...rxModalStyles.uploadBtn, opacity: (!rxFile || rxUploading) ? 0.55 : 1 }}
-                  onClick={handleRxUpload}
-                  disabled={!rxFile || rxUploading}
-                >
-                  {rxUploading ? "Uploading to Vault..." : "Submit Prescription"}
-                </button>
-              </>
-            ) : (
-              <div style={rxModalStyles.successBox}>
-                <div style={{ width: 52, height: 52, borderRadius: "50%", background: COLORS.successBg, border: "1px solid rgba(52,211,153,0.35)", color: COLORS.success, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 22, margin: "0 auto 14px", fontWeight: 800 }}>✓</div>
-                <div style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: 20, fontWeight: 700, marginBottom: 8, color: COLORS.text }}>Prescription Verified &amp; Stored</div>
-                <div style={{ fontSize: 13.5, color: COLORS.textMuted, marginBottom: 22, lineHeight: 1.6 }}>
-                  Your prescription has been uploaded securely. You can now browse Rx-regulated formulations and complete checkout.
-                </div>
-                <button
-                  className="ms-btn-primary"
-                  style={rxModalStyles.uploadBtn}
-                  onClick={() => { closeRxModal(); setActiveCategory("All"); setPage("listing"); }}
-                >
-                  Browse All Medicines
-                </button>
-                <button
-                  style={{ ...rxModalStyles.uploadBtn, background: "transparent", color: COLORS.textMuted, border: `1px solid ${COLORS.border}`, marginTop: 10 }}
-                  onClick={closeRxModal}
-                >
-                  Close
-                </button>
+            {rxFile && (
+              <div className="flex items-center gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs font-semibold text-green-800">
+                <FileText size={16} weight="fill" className="shrink-0" aria-hidden="true" />
+                <span className="flex-1 truncate">{rxFile.name}</span>
+                <span className="font-mono text-slate-600 tabular-nums">
+                  {(rxFile.size / 1024).toFixed(0)} KB
+                </span>
               </div>
             )}
+
+            {rxError && (
+              <p role="alert" className="text-xs font-semibold text-red-600">
+                {rxError}
+              </p>
+            )}
+
+            <Button
+              variant="primary"
+              size="lg"
+              fullWidth
+              loading={rxUploading}
+              disabled={!rxFile}
+              onClick={handleRxUpload}
+            >
+              {rxUploading ? "Uploading to Vault..." : "Submit Prescription"}
+            </Button>
           </div>
-        </div>
-      )}
+        ) : (
+          <div className="text-center space-y-4 py-2">
+            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-emerald-100 text-green-700">
+              <CheckCircle size={32} weight="fill" aria-hidden="true" />
+            </div>
+            <p className="text-sm text-slate-600 leading-relaxed">
+              Your prescription has been uploaded securely. You can now browse Rx-regulated formulations and complete checkout.
+            </p>
+            <div className="space-y-2.5 pt-2">
+              <Button
+                variant="primary"
+                size="lg"
+                fullWidth
+                onClick={() => {
+                  closeRxModal();
+                  setActiveCategory("All");
+                  setPage("listing");
+                }}
+              >
+                Browse All Medicines
+              </Button>
+              <Button variant="outline" size="md" fullWidth onClick={closeRxModal}>
+                Close
+              </Button>
+            </div>
+          </div>
+        )}
+      </Modal>
 
-      {/* Editorial Clinical Hero */}
-      <div style={s.hero}>
-        {/* Ambient radial highlights & grid */}
-        <div style={{
-          position: "absolute", top: -120, right: -80, width: 380, height: 380,
-          borderRadius: "50%", background: "radial-gradient(circle, rgba(46,230,197,0.18) 0%, transparent 70%)",
-          pointerEvents: "none"
-        }} />
-        <div style={{
-          position: "absolute", bottom: -140, left: "35%", width: 320, height: 320,
-          borderRadius: "50%", background: "radial-gradient(circle, rgba(56,189,248,0.12) 0%, transparent 70%)",
-          pointerEvents: "none"
-        }} />
-
-        <div className="ms-hero-grid" style={{ position: "relative", zIndex: 2 }}>
-          <div>
-            <div style={s.heroBadge}>
-              <span style={{ width: 7, height: 7, borderRadius: "50%", background: COLORS.primary, boxShadow: "0 0 8px #2EE6C5" }} />
+      {/* Clinical Trust Hero */}
+      <section className="relative overflow-hidden rounded-2xl border border-emerald-200/80 bg-gradient-to-br from-emerald-50/90 via-white to-sky-50/60 p-6 sm:p-10 shadow-xs">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+          <div className="lg:col-span-7 space-y-5">
+            <div className="inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-green-800 shadow-2xs">
+              <span className="h-2 w-2 rounded-full bg-green-600" aria-hidden="true" />
               Licensed Clinical Dispensary · Free Express Delivery ₹499+
             </div>
-            <h1 style={s.heroTitle}>
-              Precision Medicine,<br />
-              <span style={{ color: COLORS.primary }}>Delivered with Care.</span>
+
+            <h1 className="font-heading text-3xl sm:text-5xl font-extrabold tracking-tight text-slate-900 leading-[1.08]">
+              Precision Medicine,{" "}
+              <span className="text-green-700">Delivered with Care.</span>
             </h1>
-            <p style={s.heroSub}>
+
+            <p className="max-w-xl text-base text-slate-600 leading-relaxed">
               Verified pharmaceutical formulations, chronic-care therapies, and clinical supplements sourced directly from licensed manufacturers with batch-level traceability.
             </p>
-            <div style={s.heroActions}>
-              <button className="ms-btn-primary" style={s.heroBtnPrimary} onClick={() => { setActiveCategory("All"); setPage("listing"); }}>
-                Explore Medicines →
-              </button>
-              <button
-                style={s.heroBtnSecondary}
+
+            <div className="flex flex-wrap items-center gap-3 pt-1">
+              <Button
+                variant="primary"
+                size="lg"
+                onClick={() => {
+                  setActiveCategory("All");
+                  setPage("listing");
+                }}
+              >
+                Explore Medicines
+                <ArrowRight size={17} weight="bold" aria-hidden="true" />
+              </Button>
+              <Button
+                variant="outline"
+                size="lg"
                 onClick={() => {
                   const token = localStorage.getItem("token");
-                  if (!token) { showToast("Please login first to upload a prescription.", "warning"); setPage("auth"); return; }
+                  if (!token) {
+                    showToast("Please login first to upload a prescription.", "warning");
+                    setPage("auth");
+                    return;
+                  }
                   setShowRxModal(true);
                 }}
               >
+                <UploadSimple size={17} weight="bold" aria-hidden="true" />
                 Upload Rx Prescription
-              </button>
+              </Button>
             </div>
 
             {/* Live Catalog Metrics */}
-            <div style={{ display: "flex", gap: 28, marginTop: 30, paddingTop: 22, borderTop: `1px solid ${COLORS.border}`, flexWrap: "wrap" }}>
+            <div className="grid grid-cols-3 gap-4 pt-5 border-t border-slate-200/80 max-w-lg">
               {[
                 { val: totalProducts > 0 ? `${totalProducts}+` : "100+", label: "Verified Formulations" },
                 { val: categoryData.length > 0 ? `${categoryData.length}` : "7", label: "Therapeutic Classes" },
-                { val: "2–4 hrs", label: "Express Metro Dispatch" },
-              ].map(m => (
+                { val: "2–4 hrs", label: "Express Dispatch" },
+              ].map((m) => (
                 <div key={m.label}>
-                  <div style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: 22, fontWeight: 700, color: COLORS.text }}>{m.val}</div>
-                  <div style={{ fontSize: 12, color: COLORS.textMuted }}>{m.label}</div>
+                  <div className="font-heading text-xl sm:text-2xl font-bold text-slate-900 tabular-nums">
+                    {m.val}
+                  </div>
+                  <div className="text-xs font-medium text-slate-600">{m.label}</div>
                 </div>
               ))}
             </div>
           </div>
 
-          {/* Right: Clinical Bento Panel */}
-          <div style={{
-            background: "rgba(6, 24, 26, 0.72)",
-            border: `1px solid ${COLORS.borderStrong}`,
-            borderRadius: 16,
-            padding: 20,
-            backdropFilter: "blur(12px)",
-          }}>
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 14 }}>
-              <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase", color: COLORS.primary, fontFamily: "'JetBrains Mono', monospace" }}>
+          {/* Right: Featured Dispensary Picks */}
+          <div className="lg:col-span-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+            <div className="flex items-center justify-between mb-3.5">
+              <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-bold uppercase tracking-wider text-green-800">
+                <Sparkle size={14} weight="fill" aria-hidden="true" />
                 Featured Dispensary Picks
               </span>
-              <span style={{ fontSize: 11, color: COLORS.textMuted }}>Live Stock</span>
+              <Badge tone="success" dot>
+                Live Stock
+              </Badge>
             </div>
 
-            <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-              {(products.slice(0, 3)).map(p => {
+            <div className="space-y-2.5">
+              {products.slice(0, 3).map((p) => {
                 const st = CATEGORY_STYLE[p.category] || DEFAULT_STYLE;
                 return (
-                  <div
+                  <button
                     key={p.id}
-                    onClick={() => { setSelectedProduct(p); setPage("detail"); }}
-                    style={{
-                      display: "flex", alignItems: "center", gap: 12, padding: "11px 12px",
-                      borderRadius: 12, background: "rgba(15, 45, 50, 0.7)",
-                      border: `1px solid ${COLORS.border}`, cursor: "pointer",
-                      transition: "border-color 0.2s, background 0.2s"
+                    type="button"
+                    onClick={() => {
+                      setSelectedProduct(p);
+                      setPage("detail");
                     }}
+                    className="w-full flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-50/70 hover:bg-white hover:border-green-600/40 p-3 text-left transition-all"
                   >
-                    <div style={{
-                      width: 40, height: 40, borderRadius: 10,
-                      background: `${st.color}18`, border: `1px solid ${st.color}44`,
-                      display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0
-                    }}>
-                      <CategoryIcon category={p.category} size={18} color={st.color} />
+                    <div
+                      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border"
+                      style={{ backgroundColor: st.bg, borderColor: st.border }}
+                    >
+                      <CategoryIcon category={p.category} size={19} color={st.color} />
                     </div>
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <div style={{ fontSize: 13.5, fontWeight: 700, color: COLORS.text, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-                        {p.name}
-                      </div>
-                      <div style={{ fontSize: 11.5, color: COLORS.textMuted }}>
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate text-sm font-bold text-slate-900">{p.name}</div>
+                      <div className="truncate text-xs text-slate-500">
                         {p.manufacturer} · {p.category}
                       </div>
                     </div>
-                    <div style={{ textAlign: "right", flexShrink: 0 }}>
-                      <div style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: 14, fontWeight: 700, color: COLORS.primary }}>
+                    <div className="text-right shrink-0">
+                      <div className="font-mono text-sm font-bold text-slate-900 tabular-nums">
                         ₹{p.price}
                       </div>
-                      <div style={{ fontSize: 10.5, color: COLORS.textMuted }}>
+                      <div className="font-mono text-[10px] font-semibold text-slate-500">
                         {p.prescription ? "Rx" : "OTC"}
                       </div>
                     </div>
-                  </div>
+                  </button>
                 );
               })}
               {products.length === 0 && (
-                <div style={{ padding: "24px 12px", textAlign: "center", fontSize: 13, color: COLORS.textMuted }}>
+                <div className="py-8 text-center text-sm text-slate-500">
                   Syncing dispensary inventory...
                 </div>
               )}
             </div>
 
-            <button
-              style={{
-                width: "100%", marginTop: 14, padding: "10px 14px", borderRadius: 10,
-                background: "rgba(46, 230, 197, 0.1)", border: `1px solid rgba(46, 230, 197, 0.28)`,
-                color: COLORS.primary, fontSize: 12.5, fontWeight: 700, cursor: "pointer"
+            <Button
+              variant="subtle"
+              size="md"
+              fullWidth
+              className="mt-3.5"
+              onClick={() => {
+                setActiveCategory("All");
+                setPage("listing");
               }}
-              onClick={() => { setActiveCategory("All"); setPage("listing"); }}
             >
-              View Full Formulary →
-            </button>
+              View Full Formulary
+              <ArrowRight size={15} weight="bold" aria-hidden="true" />
+            </Button>
           </div>
         </div>
-      </div>
+      </section>
 
       {/* Therapeutic Categories */}
-      <div style={{ marginBottom: "2.5rem" }}>
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 4 }}>
-          <h2 style={s.sectionTitle}>Therapeutic Categories</h2>
-          <span style={{ fontSize: 13, color: COLORS.primary, cursor: "pointer", fontWeight: 700 }} onClick={() => { setActiveCategory("All"); setPage("listing"); }}>
-            Browse all →
-          </span>
+      <section aria-labelledby="categories-heading">
+        <div className="flex items-end justify-between gap-4 mb-5">
+          <div>
+            <h2 id="categories-heading" className="font-heading text-2xl font-bold text-slate-900">
+              Therapeutic Categories
+            </h2>
+            <p className="mt-1 text-sm text-slate-600">
+              {categoryData.length > 0
+                ? `Explore ${totalProducts} clinical formulations across ${categoryData.length} specialized departments`
+                : "Loading therapeutic departments..."}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setActiveCategory("All");
+              setPage("listing");
+            }}
+            className="inline-flex items-center gap-1 text-sm font-semibold text-sky-700 hover:text-sky-900 shrink-0"
+          >
+            Browse all
+            <ArrowRight size={14} weight="bold" aria-hidden="true" />
+          </button>
         </div>
-        <p style={s.sectionSub}>
-          {categoryData.length > 0
-            ? `Explore ${totalProducts} clinical formulations across ${categoryData.length} specialized departments`
-            : "Loading therapeutic departments..."}
-        </p>
-        <div className="ms-cat-grid" style={{ marginBottom: 0 }}>
-          {categoryData.map(cat => {
-            const style = CATEGORY_STYLE[cat.name] || DEFAULT_STYLE;
+
+        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">
+          {categoryData.map((cat) => {
+            const st = CATEGORY_STYLE[cat.name] || DEFAULT_STYLE;
             return (
-              <div
+              <button
                 key={cat.name}
-                className="ms-card-hover"
-                style={{ ...s.catCard, borderTop: `2px solid ${style.color}` }}
-                onClick={() => { setActiveCategory(cat.name); setPage("listing"); }}
+                type="button"
+                onClick={() => {
+                  setActiveCategory(cat.name);
+                  setPage("listing");
+                }}
+                className="group rounded-xl border border-slate-200 bg-white p-4 text-center transition-all hover:border-green-600/40 hover:shadow-sm"
+                style={{ borderTopWidth: "3px", borderTopColor: st.color }}
               >
-                <div style={{
-                  width: 44, height: 44, borderRadius: 12, margin: "0 auto 10px",
-                  background: `${style.color}16`, border: `1px solid ${style.color}40`,
-                  display: "flex", alignItems: "center", justifyContent: "center"
-                }}>
-                  <CategoryIcon category={cat.name} size={20} color={style.color} />
+                <div
+                  className="mx-auto mb-2.5 flex h-11 w-11 items-center justify-center rounded-xl border transition-transform group-hover:scale-105"
+                  style={{ backgroundColor: st.bg, borderColor: st.border }}
+                >
+                  <CategoryIcon category={cat.name} size={20} color={st.color} />
                 </div>
-                <div style={s.catName}>{cat.name}</div>
-                <div style={s.catCount}>{cat.count} items</div>
-              </div>
+                <div className="text-sm font-bold text-slate-900 truncate">{cat.name}</div>
+                <div className="mt-0.5 font-mono text-xs text-slate-500 tabular-nums">
+                  {cat.count} items
+                </div>
+              </button>
             );
           })}
         </div>
-      </div>
+      </section>
 
-      {/* Clinical Essentials / Best Sellers */}
-      <div style={{ marginBottom: "2.75rem" }}>
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 4 }}>
-          <h2 style={s.sectionTitle}>Clinical Essentials</h2>
-          <span style={{ fontSize: 13, color: COLORS.primary, cursor: "pointer", fontWeight: 700 }} onClick={() => { setActiveCategory("All"); setPage("listing"); }}>
-            Full catalog →
-          </span>
+      {/* Clinical Essentials */}
+      <section aria-labelledby="essentials-heading">
+        <div className="flex items-end justify-between gap-4 mb-5">
+          <div>
+            <h2 id="essentials-heading" className="font-heading text-2xl font-bold text-slate-900">
+              Clinical Essentials
+            </h2>
+            <p className="mt-1 text-sm text-slate-600">
+              Most prescribed and frequently dispensed medicines
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setActiveCategory("All");
+              setPage("listing");
+            }}
+            className="inline-flex items-center gap-1 text-sm font-semibold text-sky-700 hover:text-sky-900 shrink-0"
+          >
+            Full catalog
+            <ArrowRight size={14} weight="bold" aria-hidden="true" />
+          </button>
         </div>
-        <p style={s.sectionSub}>Most prescribed and frequently dispensed medicines</p>
-        <div className="ms-prod-grid-4">
-          {products.slice(0, 8).map(p => (
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          {products.slice(0, 8).map((p) => (
             <ProductCard
               key={p.id}
               product={p}
-              onClick={() => { setSelectedProduct(p); setPage("detail"); }}
+              onClick={() => {
+                setSelectedProduct(p);
+                setPage("detail");
+              }}
               onAddToCart={onAddToCart}
-              isWishlisted={wishlist?.some(w => w.id === p.id)}
+              isWishlisted={wishlist?.some((w) => w.id === p.id)}
               onToggleWishlist={() => toggleWishlist(p)}
             />
           ))}
         </div>
-      </div>
+      </section>
 
-      {/* Clinical Standards / Trust Grid */}
-      <div style={{ marginBottom: "2.5rem" }}>
-        <h2 style={{ ...s.sectionTitle, marginBottom: 4 }}>The MediStore Clinical Standard</h2>
-        <p style={s.sectionSub}>Built for pharmaceutical safety, authenticity, and rapid fulfillment</p>
-        <div className="ms-trust-grid">
+      {/* Clinical Standards / Trust Proof */}
+      <section aria-labelledby="standards-heading" className="pb-2">
+        <div className="mb-5">
+          <h2 id="standards-heading" className="font-heading text-2xl font-bold text-slate-900">
+            The MediStore Clinical Standard
+          </h2>
+          <p className="mt-1 text-sm text-slate-600">
+            Built for pharmaceutical safety, authenticity, and rapid fulfillment
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           {[
             {
               title: "100% Authentic Batches",
               desc: "Sourced directly from authorized pharma manufacturers with sealed batch verification.",
-              icon: (
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke={COLORS.primary} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" /><path d="m9 12 2 2 4-4" />
-                </svg>
-              )
+              Icon: ShieldCheck,
+              color: "text-green-700 bg-emerald-50 border-emerald-200",
             },
             {
               title: "Temperature-Safe Dispatch",
               desc: "Express 2–4 hour metro delivery with insulated packaging for sensitive formulations.",
-              icon: (
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke={COLORS.primary} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <rect x="1" y="3" width="15" height="13" /><polygon points="16 8 20 8 23 11 23 16 16 16 16 8" />
-                  <circle cx="5.5" cy="18.5" r="2.5" /><circle cx="18.5" cy="18.5" r="2.5" />
-                </svg>
-              )
+              Icon: Truck,
+              color: "text-sky-700 bg-sky-50 border-sky-200",
             },
             {
               title: "Pharmacist Rx Review",
               desc: "Every uploaded prescription is reviewed before dispatch to ensure accurate dosage.",
-              icon: (
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke={COLORS.primary} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z" />
-                </svg>
-              )
+              Icon: Heart,
+              color: "text-rose-700 bg-rose-50 border-rose-200",
             },
             {
               title: "Encrypted Payments",
               desc: "Bank-grade Razorpay checkout supporting UPI, cards, and transparent order receipts.",
-              icon: (
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke={COLORS.primary} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <rect x="3" y="11" width="18" height="11" rx="2" ry="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" />
-                </svg>
-              )
+              Icon: Lock,
+              color: "text-amber-700 bg-amber-50 border-amber-200",
             },
-          ].map(t => (
-            <div key={t.title} style={s.trustCard}>
-              <div style={s.trustIcon}>{t.icon}</div>
+          ].map(({ title, desc, Icon, color }) => (
+            <div key={title} className="rounded-xl border border-slate-200 bg-white p-5 flex items-start gap-3.5">
+              <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border ${color}`}>
+                <Icon size={20} weight="duotone" aria-hidden="true" />
+              </div>
               <div>
-                <div style={s.trustTitle}>{t.title}</div>
-                <div style={s.trustDesc}>{t.desc}</div>
+                <h3 className="font-heading text-sm font-bold text-slate-900">{title}</h3>
+                <p className="mt-1 text-xs text-slate-600 leading-relaxed">{desc}</p>
               </div>
             </div>
           ))}
         </div>
-      </div>
-
-      {/* Brand Footer */}
-      <footer style={{
-        borderTop: `1px solid ${COLORS.border}`,
-        paddingTop: 28, paddingBottom: 12,
-        display: "flex", justifyContent: "space-between", alignItems: "center",
-        flexWrap: "wrap", gap: 16, fontSize: 12.5, color: COLORS.textMuted
-      }}>
-        <div>
-          <span style={{ fontFamily: "'Space Grotesk', sans-serif", fontWeight: 700, color: COLORS.text, fontSize: 15 }}>
-            Medi<span style={{ color: COLORS.primary }}>Store</span>
-          </span>
-          <span style={{ marginLeft: 10 }}>· Licensed Clinical Pharmacy &amp; Healthcare Dispensary</span>
-        </div>
-        <div style={{ display: "flex", gap: 20 }}>
-          <span style={{ cursor: "pointer", color: COLORS.textMuted }} onClick={() => { setActiveCategory("All"); setPage("listing"); }}>Medicines</span>
-          <span style={{ cursor: "pointer", color: COLORS.textMuted }} onClick={() => setPage("cart")}>Cart</span>
-          <span style={{ cursor: "pointer", color: COLORS.textMuted }} onClick={() => setPage("my-orders")}>Orders</span>
-        </div>
-      </footer>
+      </section>
     </div>
   );
 }

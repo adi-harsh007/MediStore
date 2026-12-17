@@ -1,106 +1,250 @@
-import React from 'react';
-import { s, COLORS } from '../utils/theme';
+import React, { useState } from "react";
+import {
+  FirstAidKit,
+  Heart,
+  ShoppingCart,
+  SignOut,
+  SignIn,
+  List,
+  X,
+  User as UserIcon,
+} from "@phosphor-icons/react";
 
-export default function Navbar({ page, setPage, cartCount, user, setUser, setCart, wishlistCount, setActiveCategory }) {
-  const links = ["Home", "Medicines"];
-  if (user) links.push("Wishlist", "My Orders");
-  if (user && user.isAdmin) links.push("Admin");
+/**
+ * Sticky clinical navigation bar with semantic controls and responsive mobile drawer.
+ */
+export default function Navbar({
+  page,
+  setPage,
+  cartCount,
+  user,
+  setUser,
+  setCart,
+  wishlistCount,
+  setActiveCategory,
+}) {
+  const [mobileOpen, setMobileOpen] = useState(false);
+
+  const navItems = [
+    { label: "Home", target: "home" },
+    { label: "Medicines", target: "listing", resetCategory: true },
+  ];
+  if (user) {
+    navItems.push({ label: "Wishlist", target: "wishlist" });
+    navItems.push({ label: "My Orders", target: "my-orders" });
+  }
+  if (user?.isAdmin) {
+    navItems.push({ label: "Admin", target: "admin" });
+  }
+
+  const navigate = (target, resetCategory = false) => {
+    if (resetCategory && setActiveCategory) setActiveCategory("All");
+    setPage(target);
+    setMobileOpen(false);
+  };
+
+  const handleLogout = () => {
+    localStorage.removeItem("token");
+    localStorage.removeItem("user");
+    setUser(null);
+    setCart([]);
+    setMobileOpen(false);
+    setPage("home");
+  };
 
   return (
-    <nav style={s.nav}>
-      <div style={s.navInner}>
-        <div style={s.logo} onClick={() => { setActiveCategory && setActiveCategory("All"); setPage("home"); }}>
-          <div style={s.logoMark}>
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M12 5v14" />
-              <path d="M5 12h14" />
-            </svg>
-          </div>
+    <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/95 backdrop-blur-md">
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+        {/* Brand Logo */}
+        <button
+          type="button"
+          onClick={() => navigate("home", true)}
+          className="flex items-center gap-2.5 text-left rounded-lg focus-visible:outline-2 focus-visible:outline-sky-700"
+        >
+          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-green-700 text-white shadow-xs">
+            <FirstAidKit size={20} weight="fill" aria-hidden="true" />
+          </span>
           <div>
-            <div style={s.logoText}>Medi<span style={s.logoSpan}>Store</span></div>
-            <div style={{ fontSize: 9.5, fontWeight: 700, letterSpacing: "0.14em", textTransform: "uppercase", color: COLORS.textLight, fontFamily: "'JetBrains Mono', monospace" }}>
+            <span className="font-heading text-lg font-bold tracking-tight text-slate-900 block leading-none">
+              Medi<span className="text-green-700">Store</span>
+            </span>
+            <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-500">
               Clinical Dispensary
-            </div>
+            </span>
           </div>
-        </div>
+        </button>
 
-        <ul style={s.navLinks}>
-          {links.map(link => {
-            const linkPage = link === "Medicines" ? "listing" : link === "My Orders" ? "my-orders" : link === "Wishlist" ? "wishlist" : link.toLowerCase();
-            const isActive = page === linkPage;
+        {/* Desktop Nav Links */}
+        <nav aria-label="Main navigation" className="hidden md:flex items-center gap-1">
+          {navItems.map((item) => {
+            const isActive = page === item.target;
             return (
-              <li
-                key={link}
-                style={{
-                  ...s.navLink,
-                  color: isActive ? COLORS.primary : COLORS.textMuted,
-                  background: isActive ? "rgba(46, 230, 197, 0.1)" : "transparent",
-                  border: `1px solid ${isActive ? "rgba(46, 230, 197, 0.28)" : "transparent"}`,
-                }}
-                onClick={() => {
-                  if (link === "Medicines" && setActiveCategory) setActiveCategory("All");
-                  setPage(linkPage);
-                }}
+              <button
+                key={item.target}
+                type="button"
+                aria-current={isActive ? "page" : undefined}
+                onClick={() => navigate(item.target, item.resetCategory)}
+                className={[
+                  "px-3.5 py-2 rounded-lg text-sm font-semibold transition-colors",
+                  isActive
+                    ? "bg-emerald-50 text-green-800 border border-emerald-200"
+                    : "text-slate-600 hover:text-slate-900 hover:bg-slate-100 border border-transparent",
+                ].join(" ")}
               >
-                {link}
-              </li>
+                {item.label}
+              </button>
             );
           })}
-        </ul>
+        </nav>
 
-        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+        {/* Desktop & Mobile Right Actions */}
+        <div className="flex items-center gap-2">
           {user && (
             <button
-              style={{
-                display: "flex", alignItems: "center", gap: 6,
-                background: page === "wishlist" ? COLORS.dangerBg : "rgba(255,255,255,0.03)",
-                border: `1px solid ${page === "wishlist" ? "rgba(251, 113, 133, 0.35)" : COLORS.border}`,
-                borderRadius: 9, padding: "8px 12px", fontSize: 13, fontWeight: 600,
-                cursor: "pointer", color: wishlistCount > 0 ? COLORS.danger : COLORS.textMuted,
-              }}
-              onClick={() => setPage("wishlist")}
-              title="My Wishlist"
+              type="button"
+              onClick={() => navigate("wishlist")}
+              aria-label={`Saved wishlist (${wishlistCount} items)`}
+              className={[
+                "hidden sm:inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-sm font-semibold transition-colors min-h-[40px]",
+                page === "wishlist"
+                  ? "border-red-200 bg-red-50 text-red-700"
+                  : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50",
+              ].join(" ")}
             >
-              <svg width="15" height="15" viewBox="0 0 24 24" fill={wishlistCount > 0 ? "currentColor" : "none"} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
-              </svg>
-              {wishlistCount > 0 && <span style={{ fontSize: 12, fontFamily: "'JetBrains Mono', monospace" }}>{wishlistCount}</span>}
+              <Heart
+                size={17}
+                weight={wishlistCount > 0 ? "fill" : "regular"}
+                className={wishlistCount > 0 ? "text-red-600" : "text-slate-500"}
+                aria-hidden="true"
+              />
+              {wishlistCount > 0 && (
+                <span className="font-mono text-xs tabular-nums">{wishlistCount}</span>
+              )}
             </button>
           )}
-          <button className="ms-btn-primary" style={s.cartBtn} onClick={() => setPage("cart")}>
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round">
-              <circle cx="9" cy="21" r="1" /><circle cx="20" cy="21" r="1" />
-              <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6" />
-            </svg>
-            Cart
-            {cartCount > 0 && <span style={s.cartBadge}>{cartCount}</span>}
+
+          <button
+            type="button"
+            onClick={() => navigate("cart")}
+            aria-label={`Shopping cart (${cartCount} items)`}
+            className="inline-flex items-center gap-2 rounded-lg bg-green-700 hover:bg-green-800 px-3.5 py-2 text-sm font-semibold text-white transition-colors min-h-[40px] shadow-xs"
+          >
+            <ShoppingCart size={17} weight="bold" aria-hidden="true" />
+            <span className="hidden sm:inline">Cart</span>
+            <span className="inline-flex h-5 min-w-5 px-1.5 items-center justify-center rounded-full bg-white text-green-800 font-mono text-[11px] font-bold tabular-nums">
+              {cartCount}
+            </span>
           </button>
+
           {user ? (
-            <div style={s.userMenu}>
-              <div style={{ ...s.avatar, cursor: "pointer" }} title="My Profile" onClick={() => setPage("profile")}>
-                {user.name.charAt(0).toUpperCase()}
-              </div>
+            <div className="hidden md:flex items-center gap-2 pl-1">
               <button
-                style={s.logoutBtn}
-                onClick={() => { localStorage.removeItem("token"); localStorage.removeItem("user"); setUser(null); setCart([]); setPage("home"); }}
+                type="button"
+                onClick={() => navigate("profile")}
+                aria-label="Open profile"
+                title={user.name}
+                className={[
+                  "inline-flex items-center gap-2 rounded-lg border px-2.5 py-1.5 text-sm font-semibold transition-colors min-h-[40px]",
+                  page === "profile"
+                    ? "border-sky-300 bg-sky-50 text-sky-900"
+                    : "border-slate-200 bg-white text-slate-800 hover:bg-slate-50",
+                ].join(" ")}
               >
-                Logout
+                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-emerald-100 text-green-800 text-xs font-bold">
+                  {user.name?.charAt(0).toUpperCase() || <UserIcon size={14} aria-hidden="true" />}
+                </span>
+                <span className="max-w-[100px] truncate">{user.name?.split(" ")[0]}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleLogout}
+                aria-label="Sign out"
+                title="Sign out"
+                className="inline-flex items-center justify-center rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-slate-600 hover:text-red-700 hover:border-red-200 hover:bg-red-50 transition-colors min-h-[40px]"
+              >
+                <SignOut size={17} weight="regular" aria-hidden="true" />
               </button>
             </div>
           ) : (
             <button
-              style={{
-                background: "rgba(255,255,255,0.04)", color: COLORS.text,
-                border: `1px solid ${COLORS.borderStrong}`, borderRadius: 9,
-                padding: "8px 16px", fontSize: 13, fontWeight: 700, cursor: "pointer"
-              }}
-              onClick={() => setPage("auth")}
+              type="button"
+              onClick={() => navigate("auth")}
+              className="hidden md:inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 px-3.5 py-2 text-sm font-semibold text-slate-800 transition-colors min-h-[40px]"
             >
+              <SignIn size={16} weight="bold" aria-hidden="true" />
               Sign In
             </button>
           )}
+
+          {/* Mobile Menu Toggle */}
+          <button
+            type="button"
+            onClick={() => setMobileOpen((prev) => !prev)}
+            aria-expanded={mobileOpen}
+            aria-label={mobileOpen ? "Close navigation menu" : "Open navigation menu"}
+            className="md:hidden inline-flex items-center justify-center w-10 h-10 rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+          >
+            {mobileOpen ? <X size={20} weight="bold" aria-hidden="true" /> : <List size={20} weight="bold" aria-hidden="true" />}
+          </button>
         </div>
       </div>
-    </nav>
+
+      {/* Mobile Drawer */}
+      {mobileOpen && (
+        <div className="md:hidden border-t border-slate-200 bg-white px-4 py-4 space-y-2 shadow-lg">
+          <nav aria-label="Mobile navigation" className="space-y-1">
+            {navItems.map((item) => {
+              const isActive = page === item.target;
+              return (
+                <button
+                  key={item.target}
+                  type="button"
+                  onClick={() => navigate(item.target, item.resetCategory)}
+                  className={[
+                    "w-full text-left px-3.5 py-2.5 rounded-lg text-sm font-semibold transition-colors",
+                    isActive ? "bg-emerald-50 text-green-800" : "text-slate-700 hover:bg-slate-100",
+                  ].join(" ")}
+                >
+                  {item.label}
+                </button>
+              );
+            })}
+          </nav>
+
+          <div className="pt-2 border-t border-slate-200 space-y-1.5">
+            {user ? (
+              <>
+                <button
+                  type="button"
+                  onClick={() => navigate("profile")}
+                  className="w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-lg text-sm font-semibold text-slate-700 hover:bg-slate-100"
+                >
+                  <UserIcon size={17} aria-hidden="true" />
+                  Profile ({user.name})
+                </button>
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  className="w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-lg text-sm font-semibold text-red-700 hover:bg-red-50"
+                >
+                  <SignOut size={17} aria-hidden="true" />
+                  Sign Out
+                </button>
+              </>
+            ) : (
+              <button
+                type="button"
+                onClick={() => navigate("auth")}
+                className="w-full flex items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800"
+              >
+                <SignIn size={17} aria-hidden="true" />
+                Sign In / Create Account
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+    </header>
   );
 }

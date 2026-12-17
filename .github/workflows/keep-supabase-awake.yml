@@ -1,0 +1,41 @@
+name: Keep Supabase DB Awake
+
+on:
+  schedule:
+    # Runs every 3 days at 08:00 UTC to prevent Supabase free-tier auto-pause (7-day inactivity limit)
+    - cron: "0 8 */3 * *"
+  workflow_dispatch:
+    # Allows manual trigger anytime from the GitHub Actions tab
+
+permissions:
+  contents: read
+
+jobs:
+  keep-alive:
+    name: Ping Supabase PostgreSQL
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Validate DATABASE_URL secret
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: |
+          if [ -z "$DATABASE_URL" ]; then
+            echo "::error::Missing DATABASE_URL secret. Add it in GitHub Repo -> Settings -> Secrets and variables -> Actions."
+            exit 1
+          fi
+
+      - name: Ensure PostgreSQL client is available
+        run: |
+          if ! command -v psql >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y postgresql-client
+          fi
+
+      - name: Execute keep-alive query against Supabase
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: |
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c 'SELECT NOW() AS pinged_at, COUNT(*) AS active_products FROM "Product";'
+          echo "Supabase database is awake and responding."
+

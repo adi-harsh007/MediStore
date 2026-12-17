@@ -1,11 +1,59 @@
-node_modules
-dist
-.env
-.env.*
-!.env.example
-server/.env
-server/.env.*
-!server/.env.example
+# Dependencies
+**/node_modules/
+.pnp
+.pnp.*
+
+# Build & Bundler Outputs
+dist/
+dist-ssr/
+build/
+.vite/
+.cache/
+.vercel/
+coverage/
+*.tsbuildinfo
+
+# Environment Variables & Secrets
+**/.env
+**/.env.*
+!**/.env.example
+*.pem
+*.key
+*.crt
+
+# Logs & Runtime
 *.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+*.pid
+*.seed
+*.pid.lock
+
+# Local Databases & Uploads
+*.db
+*.sqlite
+*.sqlite3
+uploads/
+server/uploads/
+
+# AI Agent & IDE Local Files
+.agent/
+.agents/
+.claude/
+.cursor/
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS & Temporary Files
 .DS_Store
 Thumbs.db
+desktop.ini
+*.local
+*.tmp
+tmp/
+temp/

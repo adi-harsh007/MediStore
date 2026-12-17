@@ -1,18 +1,30 @@
-import React, { useState, useEffect } from 'react';
-import { s, COLORS, API } from '../utils/theme';
-import MedicineArt from '../components/MedicineArt';
+import React, { useState, useEffect } from "react";
+import {
+  Clock,
+  CheckCircle,
+  Truck,
+  Package,
+  XCircle,
+  CaretDown,
+  CircleNotch,
+  Check,
+  FileText,
+} from "@phosphor-icons/react";
+import { API } from "../utils/theme";
+import MedicineArt from "../components/MedicineArt";
+import Badge from "../components/ui/Badge";
+import EmptyState from "../components/ui/EmptyState";
 
 const STATUS_STEPS = ["PENDING", "PAID", "SHIPPED", "DELIVERED"];
-const STATUS_LABELS = { PENDING: "Order Placed", PROCESSING: "Processing", PAID: "Payment Confirmed", SHIPPED: "Shipped", DELIVERED: "Delivered", CANCELLED: "Cancelled" };
-const STATUS_ICONS = {
-  PENDING: <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>,
-  PROCESSING: <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>,
-  PAID: <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>,
-  SHIPPED: <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="1" y="3" width="15" height="13"></rect><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon><circle cx="5.5" cy="18.5" r="2.5"></circle><circle cx="18.5" cy="18.5" r="2.5"></circle></svg>,
-  DELIVERED: <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path><polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline><line x1="12" y1="22.08" x2="12" y2="12"></line></svg>,
-  CANCELLED: <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="15" y1="9" x2="9" y2="15"></line><line x1="9" y1="9" x2="15" y2="15"></line></svg>
+
+const STATUS_META = {
+  PENDING: { label: "Order Placed", tone: "warning", Icon: Clock },
+  PROCESSING: { label: "Processing", tone: "info", Icon: Clock },
+  PAID: { label: "Payment Confirmed", tone: "info", Icon: CheckCircle },
+  SHIPPED: { label: "Shipped", tone: "purple", Icon: Truck },
+  DELIVERED: { label: "Delivered", tone: "success", Icon: Package },
+  CANCELLED: { label: "Cancelled", tone: "rx", Icon: XCircle },
 };
-const STATUS_COLORS = { PENDING: "#FBBF24", PROCESSING: "#38BDF8", PAID: "#38BDF8", SHIPPED: "#C084FC", DELIVERED: "#34D399", CANCELLED: "#FB7185" };
 
 export default function MyOrdersPage({ setPage }) {
   const [orders, setOrders] = useState([]);
@@ -21,145 +33,207 @@ export default function MyOrdersPage({ setPage }) {
 
   useEffect(() => {
     const token = localStorage.getItem("token");
-    if (!token) { setPage("auth"); return; }
+    if (!token) {
+      setPage("auth");
+      return;
+    }
     fetch(`${API}/api/orders/me`, {
-      headers: { Authorization: `Bearer ${token}` }
+      headers: { Authorization: `Bearer ${token}` },
     })
-      .then(r => r.json())
-      .then(data => { setOrders(Array.isArray(data) ? data : []); setLoading(false); })
+      .then((r) => r.json())
+      .then((data) => {
+        setOrders(Array.isArray(data) ? data : []);
+        setLoading(false);
+      })
       .catch(() => setLoading(false));
   }, [setPage]);
 
-  const getStepIndex = (status) => STATUS_STEPS.indexOf(status);
+  const getStepIndex = (status) => {
+    if (status === "PROCESSING") return 0;
+    return STATUS_STEPS.indexOf(status);
+  };
 
-  if (loading) return (
-    <div style={{ ...s.page, textAlign: "center", paddingTop: 80 }}>
-      <div style={{ color: COLORS.primary, marginBottom: 14 }}>
-        <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="12" y1="2" x2="12" y2="6"></line><line x1="12" y1="18" x2="12" y2="22"></line><line x1="4.93" y1="4.93" x2="7.76" y2="7.76"></line><line x1="16.24" y1="16.24" x2="19.07" y2="19.07"></line><line x1="2" y1="12" x2="6" y2="12"></line><line x1="18" y1="12" x2="22" y2="12"></line><line x1="4.93" y1="19.07" x2="7.76" y2="16.24"></line><line x1="16.24" y1="7.76" x2="19.07" y2="4.93"></line></svg>
+  if (loading) {
+    return (
+      <div className="mx-auto max-w-5xl px-4 py-20 text-center space-y-3">
+        <CircleNotch size={34} weight="bold" className="mx-auto animate-spin text-green-700" aria-hidden="true" />
+        <p className="text-sm font-medium text-slate-600">Loading your orders...</p>
       </div>
-      <div style={{ fontSize: 15, color: COLORS.textMuted }}>Loading your orders...</div>
-    </div>
-  );
+    );
+  }
 
   return (
-    <div style={s.page}>
-      <h1 style={{ ...s.sectionTitle, fontSize: 30, marginBottom: 4 }}>My Orders</h1>
-      <p style={s.sectionSub}>Track prescription fulfillment and delivery status</p>
+    <div className="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+      <div>
+        <div className="font-mono text-xs font-bold uppercase tracking-wider text-green-700 mb-1">
+          Order Tracking
+        </div>
+        <h1 className="font-heading text-3xl font-bold text-slate-900">My Orders</h1>
+        <p className="mt-1 text-sm text-slate-600">
+          Track prescription fulfillment, verification, and delivery status
+        </p>
+      </div>
 
       {orders.length === 0 ? (
-        <div style={s.emptyCart}>
-          <div style={s.emptyIcon}>
-            <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path><polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline><line x1="12" y1="22.08" x2="12" y2="12"></line></svg>
-          </div>
-          <div style={{ fontSize: 20, fontWeight: 700, marginBottom: 8, color: COLORS.text }}>No orders yet</div>
-          <div style={{ marginBottom: 20, color: COLORS.textMuted }}>Place an order to track your medicines here</div>
-          <button className="ms-btn-primary" style={{ ...s.addToCartBtn, width: "auto", padding: "12px 28px" }} onClick={() => setPage("listing")}>
-            Browse Medicines
-          </button>
-        </div>
+        <EmptyState
+          icon={<Package size={28} weight="duotone" className="text-green-700" aria-hidden="true" />}
+          title="No orders yet"
+          description="Place an order to track your prescription verification and medicine delivery here."
+          actionLabel="Browse Medicines"
+          onAction={() => setPage("listing")}
+        />
       ) : (
-        <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-          {orders.map(order => {
+        <div className="space-y-4">
+          {orders.map((order) => {
             const currentStep = getStepIndex(order.status);
             const isExpanded = expandedOrder === order.id;
             const orderDate = new Date(order.createdAt);
-            const statusCol = STATUS_COLORS[order.status] || COLORS.primary;
+            const meta = STATUS_META[order.status] || STATUS_META.PENDING;
+            const StatusIcon = meta.Icon;
+
             return (
-              <div key={order.id} style={{ background: COLORS.surface, border: `1px solid ${COLORS.border}`, borderRadius: 16, overflow: "hidden" }}>
-                <div
-                  style={{ padding: "20px 24px", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}
+              <article
+                key={order.id}
+                className="overflow-hidden rounded-2xl border border-slate-200 bg-white transition-shadow hover:shadow-xs"
+              >
+                <button
+                  type="button"
+                  aria-expanded={isExpanded}
                   onClick={() => setExpandedOrder(isExpanded ? null : order.id)}
+                  className="w-full px-5 py-4 sm:px-6 sm:py-5 flex items-center justify-between gap-4 text-left hover:bg-slate-50/70 transition-colors"
                 >
-                  <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
-                    <div style={{
-                      width: 46, height: 46, borderRadius: 12,
-                      background: `${statusCol}1E`, border: `1px solid ${statusCol}44`,
-                      color: statusCol, display: "flex", alignItems: "center", justifyContent: "center"
-                    }}>
-                      {STATUS_ICONS[order.status] || STATUS_ICONS.PENDING}
+                  <div className="flex items-center gap-3.5 min-w-0">
+                    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-slate-700">
+                      <StatusIcon size={20} weight="duotone" aria-hidden="true" />
                     </div>
-                    <div>
-                      <div style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: 15, fontWeight: 700, marginBottom: 3, color: COLORS.text }}>
+                    <div className="min-w-0">
+                      <div className="font-mono text-sm sm:text-base font-bold text-slate-900">
                         Order #{order.id.slice(0, 8).toUpperCase()}
                       </div>
-                      <div style={{ fontSize: 12.5, color: COLORS.textMuted }}>
-                        {orderDate.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })} · {order.items?.length || 0} item{(order.items?.length || 0) !== 1 ? "s" : ""}
+                      <div className="text-xs text-slate-500 mt-0.5 tabular-nums">
+                        {orderDate.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })} ·{" "}
+                        {order.items?.length || 0} item{(order.items?.length || 0) !== 1 ? "s" : ""}
                       </div>
                     </div>
                   </div>
-                  <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
-                    <div style={{ textAlign: "right" }}>
-                      <div style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: 17, fontWeight: 800, color: COLORS.text }}>₹{order.totalAmount?.toLocaleString()}</div>
-                      <div style={{ fontSize: 12, fontWeight: 700, color: statusCol }}>{STATUS_LABELS[order.status] || order.status}</div>
+
+                  <div className="flex items-center gap-4 shrink-0">
+                    <div className="text-right space-y-1">
+                      <div className="font-mono text-base font-bold text-slate-900 tabular-nums">
+                        ₹{order.totalAmount?.toLocaleString()}
+                      </div>
+                      <Badge tone={meta.tone} dot>
+                        {meta.label}
+                      </Badge>
                     </div>
-                    <span style={{ fontSize: 13, color: COLORS.textMuted, transition: "transform 0.2s", transform: isExpanded ? "rotate(180deg)" : "none" }}>▼</span>
+                    <CaretDown
+                      size={16}
+                      weight="bold"
+                      className={`text-slate-400 transition-transform duration-200 ${isExpanded ? "rotate-180" : ""}`}
+                      aria-hidden="true"
+                    />
                   </div>
-                </div>
+                </button>
 
                 {isExpanded && (
-                  <div style={{ borderTop: `1px solid ${COLORS.border}`, padding: "22px 24px", background: COLORS.inputBg }}>
-                    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 28, padding: "0 8px" }}>
-                      {STATUS_STEPS.map((step, i) => {
-                        const isCompleted = i <= currentStep;
-                        const isActive = i === currentStep;
-                        return (
-                          <div key={step} style={{ display: "flex", alignItems: "center", flex: i < STATUS_STEPS.length - 1 ? 1 : "none" }}>
-                            <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 6 }}>
-                              <div style={{
-                                width: 32, height: 32, borderRadius: "50%",
-                                background: isCompleted ? STATUS_COLORS[step] : COLORS.surface,
-                                border: `1px solid ${isCompleted ? STATUS_COLORS[step] : COLORS.borderStrong}`,
-                                color: isCompleted ? COLORS.primaryInk : COLORS.textMuted,
-                                display: "flex", alignItems: "center", justifyContent: "center",
-                                fontSize: 13, fontWeight: 800,
-                                boxShadow: isActive ? `0 0 0 4px ${STATUS_COLORS[step]}30` : "none",
-                              }}>
-                                {isCompleted ? "✓" : i + 1}
+                  <div className="border-t border-slate-200 bg-slate-50/60 px-5 py-6 sm:px-6 space-y-6">
+                    {/* Fulfillment Stepper */}
+                    {order.status !== "CANCELLED" && (
+                      <div className="flex items-center justify-between px-2">
+                        {STATUS_STEPS.map((step, i) => {
+                          const isCompleted = i <= currentStep;
+                          return (
+                            <div
+                              key={step}
+                              className={`flex items-center ${i < STATUS_STEPS.length - 1 ? "flex-1" : ""}`}
+                            >
+                              <div className="flex flex-col items-center gap-1.5">
+                                <div
+                                  className={[
+                                    "flex h-8 w-8 items-center justify-center rounded-full border text-xs font-bold transition-colors",
+                                    isCompleted
+                                      ? "border-green-700 bg-green-700 text-white"
+                                      : "border-slate-300 bg-white text-slate-400",
+                                  ].join(" ")}
+                                >
+                                  {isCompleted ? <Check size={14} weight="bold" aria-hidden="true" /> : i + 1}
+                                </div>
+                                <span
+                                  className={[
+                                    "text-[11px] font-semibold whitespace-nowrap",
+                                    isCompleted ? "text-slate-900" : "text-slate-500",
+                                  ].join(" ")}
+                                >
+                                  {STATUS_META[step].label}
+                                </span>
                               </div>
-                              <span style={{ fontSize: 11, fontWeight: 600, color: isCompleted ? COLORS.text : COLORS.textMuted, whiteSpace: "nowrap" }}>
-                                {STATUS_LABELS[step]}
-                              </span>
+
+                              {i < STATUS_STEPS.length - 1 && (
+                                <div
+                                  className={[
+                                    "flex-1 h-0.5 mx-2 mb-5 rounded-full",
+                                    i < currentStep ? "bg-green-700" : "bg-slate-200",
+                                  ].join(" ")}
+                                />
+                              )}
                             </div>
-                            {i < STATUS_STEPS.length - 1 && (
-                              <div style={{
-                                flex: 1, height: 3, margin: "0 8px", marginBottom: 20,
-                                background: i < currentStep ? STATUS_COLORS[STATUS_STEPS[i + 1]] : COLORS.border,
-                                borderRadius: 2
-                              }} />
-                            )}
-                          </div>
-                        );
-                      })}
-                    </div>
-
-                    <div style={{ fontSize: 11.5, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.06em", color: COLORS.textMuted, marginBottom: 12 }}>
-                      Items in this order
-                    </div>
-                    {order.items?.map(item => (
-                      <div key={item.id} style={{
-                        display: "flex", alignItems: "center", gap: 14, padding: "12px 0",
-                        borderBottom: `1px solid ${COLORS.border}`
-                      }}>
-                        <MedicineArt category={item.product?.category} name={item.product?.name} variant="thumb" />
-                        <div style={{ flex: 1 }}>
-                          <div style={{ fontSize: 14, fontWeight: 700, color: COLORS.text }}>{item.product?.name || "Product"}</div>
-                          <div style={{ fontSize: 12, color: COLORS.textMuted }}>Qty: {item.quantity}</div>
-                        </div>
-                        <div style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: 15, fontWeight: 700, color: COLORS.text }}>
-                          ₹{(item.priceAtTime * item.quantity).toLocaleString()}
-                        </div>
+                          );
+                        })}
                       </div>
-                    ))}
+                    )}
 
-                    <div style={{ display: "flex", justifyContent: "space-between", marginTop: 16, paddingTop: 12 }}>
-                      <span style={{ fontSize: 14, fontWeight: 600, color: COLORS.textMuted }}>Total Paid</span>
-                      <span style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: 18, fontWeight: 800, color: COLORS.primary }}>
+                    {/* Prescription Document Link if Attached */}
+                    {order.prescriptionUrl && (
+                      <div className="flex items-center justify-between rounded-xl border border-sky-200 bg-sky-50 px-4 py-2.5 text-xs">
+                        <span className="inline-flex items-center gap-2 font-semibold text-sky-900">
+                          <FileText size={16} weight="fill" className="text-sky-700" aria-hidden="true" />
+                          Prescription attached to this order
+                        </span>
+                        <a
+                          href={order.prescriptionUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="font-semibold text-sky-700 underline hover:text-sky-900"
+                        >
+                          View Document
+                        </a>
+                      </div>
+                    )}
+
+                    {/* Order Line Items */}
+                    <div>
+                      <div className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2.5">
+                        Items in this order
+                      </div>
+                      <div className="rounded-xl border border-slate-200 bg-white divide-y divide-slate-100">
+                        {order.items?.map((item) => (
+                          <div key={item.id} className="flex items-center gap-3.5 p-3.5">
+                            <MedicineArt category={item.product?.category} name={item.product?.name} variant="thumb" />
+                            <div className="flex-1 min-w-0">
+                              <div className="text-sm font-bold text-slate-900 truncate">
+                                {item.product?.name || "Product"}
+                              </div>
+                              <div className="font-mono text-xs text-slate-500 tabular-nums">
+                                Qty: {item.quantity}
+                              </div>
+                            </div>
+                            <div className="font-mono text-sm font-bold text-slate-900 tabular-nums">
+                              ₹{(item.priceAtTime * item.quantity).toLocaleString()}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-between pt-2 border-t border-slate-200">
+                      <span className="text-sm font-semibold text-slate-600">Total Paid</span>
+                      <span className="font-mono text-lg font-bold text-green-700 tabular-nums">
                         ₹{order.totalAmount?.toLocaleString()}
                       </span>
                     </div>
                   </div>
                 )}
-              </div>
+              </article>
             );
           })}
         </div>

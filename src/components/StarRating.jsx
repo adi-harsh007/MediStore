@@ -1,10 +1,21 @@
-import React from 'react';
+import React from "react";
+import { Star } from "@phosphor-icons/react";
 
-export default function StarRating({ rating }) {
+/**
+ * Accessible star rating readout using Phosphor stars.
+ */
+export default function StarRating({ rating = 0, size = 14 }) {
+  const rounded = Math.round(rating);
   return (
-    <div style={{ display: "flex", gap: 2 }}>
-      {[1, 2, 3, 4, 5].map(i => (
-        <span key={i} style={{ color: i <= Math.round(rating) ? "#FBBF24" : "#22494E", fontSize: 13 }}>★</span>
+    <div className="inline-flex items-center gap-0.5" aria-label={`Rated ${Number(rating || 0).toFixed(1)} out of 5 stars`}>
+      {[1, 2, 3, 4, 5].map((i) => (
+        <Star
+          key={i}
+          size={size}
+          weight={i <= rounded ? "fill" : "regular"}
+          className={i <= rounded ? "text-amber-500" : "text-slate-300"}
+          aria-hidden="true"
+        />
       ))}
     </div>
   );

@@ -1,97 +1,132 @@
-import React from 'react';
-import { s, COLORS } from '../utils/theme';
-import StarRating from './StarRating';
-import Discount from './Discount';
-import MedicineArt from './MedicineArt';
+import React from "react";
+import { Heart, ShoppingCart } from "@phosphor-icons/react";
+import StarRating from "./StarRating";
+import Discount from "./Discount";
+import MedicineArt from "./MedicineArt";
+import Badge from "./ui/Badge";
 
-export default function ProductCard({ product, onClick, onAddToCart, isWishlisted, onToggleWishlist }) {
+export default function ProductCard({
+  product,
+  onClick,
+  onAddToCart,
+  isWishlisted,
+  onToggleWishlist,
+}) {
   const isRx = Boolean(product.prescription || product.prescriptionRequired);
 
   return (
-    <div
-      className="ms-card-hover"
-      style={{ ...s.prodCard, position: "relative" }}
-      onClick={onClick}
+    <article
+      className="group relative flex flex-col overflow-hidden rounded-xl border border-slate-200 bg-white transition-all duration-150 hover:border-green-700/40 hover:shadow-md"
     >
-      {/* Top Action & Rx Overlay */}
-      <div style={{ position: "absolute", top: 10, left: 10, right: 10, zIndex: 10, display: "flex", justifyContent: "space-between", alignItems: "flex-start", pointerEvents: "none" }}>
+      {/* Top Overlay Badges & Wishlist Toggle */}
+      <div className="pointer-events-none absolute top-2.5 left-2.5 right-2.5 z-10 flex items-start justify-between">
         <div>
           {isRx ? (
-            <span style={s.rxBadge}>Rx REQUIRED</span>
+            <Badge tone="rx" mono className="shadow-2xs">
+              Rx Required
+            </Badge>
           ) : (
-            <span style={{
-              display: "inline-flex", alignItems: "center",
-              background: "rgba(6, 24, 26, 0.78)", color: COLORS.textMuted,
-              border: `1px solid ${COLORS.border}`, fontSize: 9.5, fontWeight: 700,
-              padding: "2px 7px", borderRadius: 5, fontFamily: "'JetBrains Mono', monospace"
-            }}>OTC</span>
+            <Badge tone="otc" mono className="bg-white/95 shadow-2xs">
+              OTC
+            </Badge>
           )}
         </div>
+
         <button
-          style={{
-            pointerEvents: "auto", cursor: "pointer", padding: 0,
-            background: isWishlisted ? "rgba(251, 113, 133, 0.18)" : "rgba(6, 24, 26, 0.78)",
-            borderRadius: 8, display: "flex", alignItems: "center", justifyContent: "center",
-            width: 32, height: 32,
-            color: isWishlisted ? COLORS.danger : COLORS.textMuted,
-            border: `1px solid ${isWishlisted ? "rgba(251, 113, 133, 0.4)" : COLORS.border}`,
-            transition: "all 0.15s", backdropFilter: "blur(6px)"
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            onToggleWishlist?.();
           }}
-          onClick={(e) => { e.stopPropagation(); onToggleWishlist?.(); }}
-          title={isWishlisted ? "Remove from wishlist" : "Save to wishlist"}
+          aria-label={isWishlisted ? `Remove ${product.name} from wishlist` : `Save ${product.name} to wishlist`}
+          aria-pressed={Boolean(isWishlisted)}
+          className={[
+            "pointer-events-auto inline-flex h-8 w-8 items-center justify-center rounded-lg border transition-colors shadow-2xs",
+            isWishlisted
+              ? "border-red-200 bg-red-50 text-red-600 hover:bg-red-100"
+              : "border-slate-200 bg-white/95 text-slate-500 hover:text-red-600 hover:border-red-200",
+          ].join(" ")}
         >
-          <svg width="14" height="14" viewBox="0 0 24 24" fill={isWishlisted ? "currentColor" : "none"} stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
-          </svg>
+          <Heart size={15} weight={isWishlisted ? "fill" : "regular"} aria-hidden="true" />
         </button>
       </div>
 
-      {/* Clinical Vector Thumbnail */}
-      <MedicineArt category={product.category} name={product.name} variant="card" />
+      {/* Clickable Visual + Details Area */}
+      <button
+        type="button"
+        onClick={onClick}
+        className="text-left focus-visible:outline-2 focus-visible:outline-sky-700"
+      >
+        <MedicineArt category={product.category} name={product.name} variant="card" />
+      </button>
 
-      <div style={s.prodBody}>
-        <div style={s.prodCat}>{product.category}</div>
-        <div style={s.prodName}>{product.name}</div>
-        <div style={{ fontSize: 12, color: COLORS.textMuted, marginBottom: 8, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-          {product.manufacturer}
+      <div className="flex flex-1 flex-col p-4">
+        <button
+          type="button"
+          onClick={onClick}
+          className="text-left group/title focus-visible:outline-2 focus-visible:outline-sky-700 rounded-md"
+        >
+          <div className="text-[11px] font-bold uppercase tracking-wider text-sky-700 mb-1">
+            {product.category}
+          </div>
+          <h3 className="font-heading text-[15px] font-bold leading-snug text-slate-900 group-hover/title:text-green-700 transition-colors line-clamp-2">
+            {product.name}
+          </h3>
+          <p className="mt-0.5 text-xs text-slate-500 truncate">{product.manufacturer}</p>
+        </button>
+
+        <div className="mt-2.5 flex items-center gap-1.5">
+          <StarRating rating={product.rating || 0} size={13} />
+          <span className="text-xs font-bold text-slate-800 tabular-nums">
+            {Number(product.rating || 0).toFixed(1)}
+          </span>
+          <span className="text-xs text-slate-500 tabular-nums">({product.reviews || 0})</span>
         </div>
 
-        <div style={s.prodRating}>
-          <StarRating rating={product.rating || 0} />
-          <span style={s.prodRatingNum}>{(product.rating || 0).toFixed ? Number(product.rating || 0).toFixed(1) : product.rating}</span>
-          <span style={s.prodRatingCount}>({product.reviews || 0})</span>
-        </div>
-
-        <div style={{ marginTop: "auto" }}>
-          <div style={s.prodPriceRow}>
-            <div style={{ display: "flex", alignItems: "baseline", gap: 6 }}>
-              <span style={s.prodPrice}>₹{product.price}</span>
-              <span style={s.prodOriginal}>₹{product.originalPrice}</span>
+        <div className="mt-auto pt-3 space-y-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-baseline gap-2">
+              <span className="font-mono text-lg font-bold text-slate-900 tabular-nums">
+                ₹{product.price}
+              </span>
+              {product.originalPrice > product.price && (
+                <span className="font-mono text-xs text-slate-400 line-through tabular-nums">
+                  ₹{product.originalPrice}
+                </span>
+              )}
             </div>
             <Discount price={product.price} original={product.originalPrice} />
           </div>
 
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6 }}>
-            <span style={product.inStock ? s.inStockBadge : s.outStockBadge}>
-              {product.inStock ? (product.stock ? `In Stock · ${product.stock}` : "In Stock") : "Out of Stock"}
-            </span>
+          <div className="flex items-center">
+            {product.inStock ? (
+              <Badge tone="success" dot>
+                {product.stock ? `In Stock · ${product.stock}` : "In Stock"}
+              </Badge>
+            ) : (
+              <Badge tone="neutral">Out of Stock</Badge>
+            )}
           </div>
 
           <button
-            className="ms-btn-primary"
-            style={{
-              ...s.addBtn,
-              opacity: product.inStock ? 1 : 0.42,
-              cursor: product.inStock ? "pointer" : "not-allowed",
-              background: product.inStock ? s.addBtn.background : "rgba(148,163,184,0.16)",
-              color: product.inStock ? COLORS.primaryInk : COLORS.textMuted
+            type="button"
+            disabled={!product.inStock}
+            onClick={(e) => {
+              e.stopPropagation();
+              if (product.inStock) onAddToCart(product);
             }}
-            onClick={e => { e.stopPropagation(); if (product.inStock) onAddToCart(product); }}
+            className={[
+              "w-full inline-flex items-center justify-center gap-2 rounded-lg px-3.5 py-2.5 text-sm font-semibold transition-colors min-h-[40px]",
+              product.inStock
+                ? "bg-green-700 text-white hover:bg-green-800 active:bg-green-900"
+                : "bg-slate-100 text-slate-400 border border-slate-200 cursor-not-allowed",
+            ].join(" ")}
           >
+            <ShoppingCart size={16} weight="bold" aria-hidden="true" />
             {product.inStock ? "Add to Cart" : "Unavailable"}
           </button>
         </div>
       </div>
-    </div>
+    </article>
   );
 }

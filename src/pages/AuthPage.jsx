@@ -1,6 +1,9 @@
-import React, { useState, useEffect } from 'react';
-import { GoogleLogin } from '@react-oauth/google';
-import { s, COLORS, API } from '../utils/theme';
+import React, { useState, useEffect } from "react";
+import { GoogleLogin } from "@react-oauth/google";
+import { EnvelopeSimple, ShieldCheck, CheckCircle, WarningCircle } from "@phosphor-icons/react";
+import { API } from "../utils/theme";
+import Button from "../components/ui/Button";
+import FormField, { inputBaseClass } from "../components/ui/FormField";
 
 export default function AuthPage({ setPage, setUser }) {
   const [isLogin, setIsLogin] = useState(true);
@@ -10,13 +13,26 @@ export default function AuthPage({ setPage, setUser }) {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
+  const [showOTP, setShowOTP] = useState(false);
+  const [verifyEmail, setVerifyEmail] = useState("");
+  const [otpCode, setOtpCode] = useState("");
+  const [otpMsg, setOtpMsg] = useState("");
+  const [resendTimer, setResendTimer] = useState(0);
+
+  useEffect(() => {
+    if (resendTimer <= 0) return undefined;
+    const t = setTimeout(() => setResendTimer(resendTimer - 1), 1000);
+    return () => clearTimeout(t);
+  }, [resendTimer]);
+
   const handleGoogleSuccess = async (credentialResponse) => {
-    setError(""); setLoading(true);
+    setError("");
+    setLoading(true);
     try {
       const res = await fetch(`${API}/api/auth/google-login`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ idToken: credentialResponse.credential })
+        body: JSON.stringify({ idToken: credentialResponse.credential }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Google login failed");
@@ -32,21 +48,10 @@ export default function AuthPage({ setPage, setUser }) {
     setLoading(false);
   };
 
-  const [showOTP, setShowOTP] = useState(false);
-  const [verifyEmail, setVerifyEmail] = useState("");
-  const [otpCode, setOtpCode] = useState("");
-  const [otpMsg, setOtpMsg] = useState("");
-  const [resendTimer, setResendTimer] = useState(0);
-
-  useEffect(() => {
-    if (resendTimer <= 0) return;
-    const t = setTimeout(() => setResendTimer(resendTimer - 1), 1000);
-    return () => clearTimeout(t);
-  }, [resendTimer]);
-
   const handleSubmit = async (e) => {
     e.preventDefault();
-    setError(""); setLoading(true);
+    setError("");
+    setLoading(true);
     try {
       const endpoint = isLogin ? "/api/auth/login" : "/api/auth/signup";
       const payload = isLogin ? { email, password } : { name, email, password };
@@ -54,7 +59,7 @@ export default function AuthPage({ setPage, setUser }) {
       const res = await fetch(`${API}${endpoint}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload)
+        body: JSON.stringify(payload),
       });
       const data = await res.json();
 
@@ -80,12 +85,13 @@ export default function AuthPage({ setPage, setUser }) {
   };
 
   const handleVerifyOTP = async () => {
-    setOtpMsg(""); setLoading(true);
+    setOtpMsg("");
+    setLoading(true);
     try {
       const res = await fetch(`${API}/api/auth/verify-email`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: verifyEmail, code: otpCode })
+        body: JSON.stringify({ email: verifyEmail, code: otpCode }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Verification failed");
@@ -107,11 +113,11 @@ export default function AuthPage({ setPage, setUser }) {
       const res = await fetch(`${API}/api/auth/resend-code`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: verifyEmail })
+        body: JSON.stringify({ email: verifyEmail }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Failed to resend");
-      setOtpMsg("✓ New verification code sent to your email");
+      setOtpMsg("SUCCESS: New verification code sent to your email");
       setResendTimer(60);
       setOtpCode("");
     } catch (err) {
@@ -120,60 +126,96 @@ export default function AuthPage({ setPage, setUser }) {
   };
 
   if (showOTP) {
+    const isOtpSuccess = otpMsg.startsWith("SUCCESS:");
+    const displayOtpMsg = isOtpSuccess ? otpMsg.replace("SUCCESS: ", "") : otpMsg;
+
     return (
-      <div style={s.authContainer}>
-        <div style={s.authCard}>
-          <div style={{ textAlign: "center", marginBottom: 10 }}>
-            <div style={{ width: 56, height: 56, borderRadius: 14, background: COLORS.primaryLight, border: `1px solid ${COLORS.borderStrong}`, color: COLORS.primary, display: "flex", alignItems: "center", justifyContent: "center", margin: "0 auto 16px" }}>
-              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path><polyline points="22,6 12,13 2,6"></polyline></svg>
+      <div className="min-h-[calc(100vh-65px)] flex items-center justify-center px-4 py-10 bg-slate-50">
+        <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-8 shadow-sm space-y-5">
+          <div className="text-center space-y-2">
+            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl border border-emerald-200 bg-emerald-50 text-green-700">
+              <EnvelopeSimple size={28} weight="duotone" aria-hidden="true" />
             </div>
-            <h1 style={s.authTitle}>Verify Your Email</h1>
-            <p style={{ ...s.authSub, marginBottom: 6 }}>Enter the 6-digit verification code sent to</p>
-            <p style={{ fontSize: 14.5, fontWeight: 700, color: COLORS.primary, margin: "0 0 22px", fontFamily: "'JetBrains Mono', monospace" }}>{verifyEmail}</p>
+            <h1 className="font-heading text-2xl font-bold text-slate-900">Verify Your Email</h1>
+            <p className="text-sm text-slate-600">Enter the 6-digit verification code sent to</p>
+            <p className="font-mono text-sm font-bold text-sky-700 break-all">{verifyEmail}</p>
           </div>
 
-          {otpMsg && (
-            <div style={{
-              fontSize: 13.5, marginBottom: 16, textAlign: "center", padding: "10px 12px", borderRadius: 10,
-              background: otpMsg.startsWith("✓") ? COLORS.successBg : COLORS.dangerBg,
-              color: otpMsg.startsWith("✓") ? COLORS.success : COLORS.danger,
-              border: `1px solid ${otpMsg.startsWith("✓") ? "rgba(52,211,153,0.3)" : "rgba(251,113,133,0.3)"}`
-            }}>{otpMsg}</div>
+          {displayOtpMsg && (
+            <div
+              role="alert"
+              className={[
+                "flex items-center gap-2 rounded-xl border px-3.5 py-2.5 text-xs font-semibold",
+                isOtpSuccess
+                  ? "border-emerald-200 bg-emerald-50 text-green-800"
+                  : "border-red-200 bg-red-50 text-red-700",
+              ].join(" ")}
+            >
+              {isOtpSuccess ? (
+                <CheckCircle size={16} weight="fill" className="shrink-0" aria-hidden="true" />
+              ) : (
+                <WarningCircle size={16} weight="fill" className="shrink-0" aria-hidden="true" />
+              )}
+              <span>{displayOtpMsg}</span>
+            </div>
           )}
 
-          <div style={s.formGroup}>
-            <label style={s.label}>Verification Code</label>
+          <FormField id="otp-input" label="Verification Code">
             <input
-              style={{ ...s.input, textAlign: "center", fontSize: 24, letterSpacing: 8, fontWeight: 800, fontFamily: "'JetBrains Mono', monospace" }}
+              id="otp-input"
               type="text"
+              inputMode="numeric"
+              autoComplete="one-time-code"
               maxLength={6}
               placeholder="000000"
               value={otpCode}
-              onChange={e => setOtpCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+              onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
               autoFocus
+              className={`${inputBaseClass} text-center font-mono text-2xl font-bold tracking-[0.45em]`}
             />
-          </div>
+          </FormField>
 
-          <button
-            className="ms-btn-primary"
-            style={{ ...s.authBtn, opacity: otpCode.length !== 6 || loading ? 0.55 : 1 }}
+          <Button
+            variant="primary"
+            size="lg"
+            fullWidth
+            loading={loading}
+            disabled={otpCode.length !== 6}
             onClick={handleVerifyOTP}
-            disabled={otpCode.length !== 6 || loading}
           >
             {loading ? "Verifying..." : "Verify & Continue"}
-          </button>
+          </Button>
 
-          <div style={{ textAlign: "center", marginTop: 20 }}>
-            {resendTimer > 0 ? (
-              <span style={{ fontSize: 13.5, color: COLORS.textMuted }}>Resend code in <strong style={{ color: COLORS.text }}>{resendTimer}s</strong></span>
-            ) : (
-              <span style={s.authToggleLink} onClick={handleResend}>Resend Code</span>
-            )}
-          </div>
-
-          <div style={{ textAlign: "center", marginTop: 12 }}>
-            <span style={{ fontSize: 13, color: COLORS.textMuted }}>Wrong email? </span>
-            <span style={s.authToggleLink} onClick={() => { setShowOTP(false); setOtpCode(""); setOtpMsg(""); }}>Go back</span>
+          <div className="text-center text-sm space-y-2 pt-1">
+            <div>
+              {resendTimer > 0 ? (
+                <span className="text-slate-500">
+                  Resend code in <strong className="font-mono text-slate-900">{resendTimer}s</strong>
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  onClick={handleResend}
+                  className="font-semibold text-sky-700 hover:text-sky-900"
+                >
+                  Resend Code
+                </button>
+              )}
+            </div>
+            <div>
+              <span className="text-slate-500">Wrong email? </span>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowOTP(false);
+                  setOtpCode("");
+                  setOtpMsg("");
+                }}
+                className="font-semibold text-green-700 hover:text-green-900"
+              >
+                Go back
+              </button>
+            </div>
           </div>
         </div>
       </div>
@@ -181,47 +223,92 @@ export default function AuthPage({ setPage, setUser }) {
   }
 
   return (
-    <div style={s.authContainer}>
-      <div style={s.authCard}>
-        <div style={{ fontSize: 11, fontWeight: 700, color: COLORS.primary, textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: 8, fontFamily: "'JetBrains Mono', monospace" }}>
-          Patient &amp; Dispensary Portal
+    <div className="min-h-[calc(100vh-65px)] flex items-center justify-center px-4 py-10 bg-slate-50">
+      <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-7 sm:p-8 shadow-sm space-y-6">
+        <div>
+          <div className="inline-flex items-center gap-1.5 font-mono text-[11px] font-bold uppercase tracking-wider text-green-700 mb-2">
+            <ShieldCheck size={15} weight="fill" aria-hidden="true" />
+            Patient &amp; Dispensary Portal
+          </div>
+          <h1 className="font-heading text-2xl font-bold text-slate-900">
+            {isLogin ? "Sign In to MediStore" : "Create Your Account"}
+          </h1>
+          <p className="mt-1 text-sm text-slate-600">
+            {isLogin
+              ? "Access your prescriptions, orders, and saved formulations"
+              : "Register for verified medicine delivery & Rx tracking"}
+          </p>
         </div>
-        <h1 style={s.authTitle}>{isLogin ? "Sign In to MediStore" : "Create Account"}</h1>
-        <p style={s.authSub}>{isLogin ? "Access your prescriptions, orders, and saved formulations" : "Register for verified medicine delivery & Rx tracking"}</p>
 
-        <form onSubmit={handleSubmit}>
+        <form onSubmit={handleSubmit} className="space-y-4">
           {error && (
-            <div style={{ color: COLORS.danger, fontSize: 13.5, marginBottom: 16, textAlign: "center", background: COLORS.dangerBg, padding: "10px 12px", borderRadius: 10, border: "1px solid rgba(251,113,133,0.3)" }}>
-              {error}
+            <div
+              role="alert"
+              className="flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-semibold text-red-700"
+            >
+              <WarningCircle size={16} weight="fill" className="shrink-0" aria-hidden="true" />
+              <span>{error}</span>
             </div>
           )}
+
           {!isLogin && (
-            <div style={s.formGroup}>
-              <label style={s.label}>Full Name</label>
-              <input style={s.input} type="text" placeholder="John Doe" value={name} onChange={e => setName(e.target.value)} required />
-            </div>
+            <FormField id="auth-name" label="Full Name" required>
+              <input
+                id="auth-name"
+                type="text"
+                autoComplete="name"
+                placeholder="Dr. Ananya Sharma"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                required
+                className={inputBaseClass}
+              />
+            </FormField>
           )}
-          <div style={s.formGroup}>
-            <label style={s.label}>Email Address</label>
-            <input style={s.input} type="email" placeholder="you@example.com" value={email} onChange={e => setEmail(e.target.value)} required />
-          </div>
-          <div style={s.formGroup}>
-            <label style={s.label}>Password</label>
-            <input style={s.input} type="password" placeholder="••••••••" value={password} onChange={e => setPassword(e.target.value)} required />
-            {!isLogin && <span style={{ fontSize: 11.5, color: COLORS.textMuted, marginTop: 5, display: "block" }}>Minimum 8 characters</span>}
-          </div>
-          <button className="ms-btn-primary" style={{ ...s.authBtn, opacity: loading ? 0.6 : 1 }} type="submit" disabled={loading}>
+
+          <FormField id="auth-email" label="Email Address" required>
+            <input
+              id="auth-email"
+              type="email"
+              autoComplete="email"
+              placeholder="you@example.com"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              required
+              className={inputBaseClass}
+            />
+          </FormField>
+
+          <FormField
+            id="auth-password"
+            label="Password"
+            required
+            hint={!isLogin ? "Minimum 8 characters" : undefined}
+          >
+            <input
+              id="auth-password"
+              type="password"
+              autoComplete={isLogin ? "current-password" : "new-password"}
+              placeholder="••••••••"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              required
+              className={inputBaseClass}
+            />
+          </FormField>
+
+          <Button type="submit" variant="primary" size="lg" fullWidth loading={loading}>
             {loading ? "Please wait..." : isLogin ? "Sign In" : "Create Account"}
-          </button>
+          </Button>
         </form>
 
-        <div style={{ marginTop: 22, marginBottom: 22, display: "flex", alignItems: "center" }}>
-          <div style={{ flex: 1, height: 1, backgroundColor: COLORS.border }}></div>
-          <div style={{ padding: "0 12px", fontSize: 12, color: COLORS.textLight, fontWeight: 700, fontFamily: "'JetBrains Mono', monospace" }}>OR</div>
-          <div style={{ flex: 1, height: 1, backgroundColor: COLORS.border }}></div>
+        <div className="relative flex items-center">
+          <div className="flex-1 border-t border-slate-200" />
+          <span className="px-3 font-mono text-[11px] font-bold text-slate-400">OR</span>
+          <div className="flex-1 border-t border-slate-200" />
         </div>
 
-        <div style={{ display: "flex", justifyContent: "center", marginBottom: 22 }}>
+        <div className="flex justify-center">
           <GoogleLogin
             onSuccess={handleGoogleSuccess}
             onError={() => {
@@ -229,16 +316,23 @@ export default function AuthPage({ setPage, setUser }) {
             }}
             useOneTap
             shape="rectangular"
-            theme="filled_black"
+            theme="outline"
             text={isLogin ? "signin_with" : "signup_with"}
           />
         </div>
 
-        <div style={s.authToggle}>
+        <div className="text-center text-sm text-slate-600">
           {isLogin ? "New to MediStore? " : "Already have an account? "}
-          <span style={s.authToggleLink} onClick={() => { setIsLogin(!isLogin); setError(""); }}>
+          <button
+            type="button"
+            onClick={() => {
+              setIsLogin(!isLogin);
+              setError("");
+            }}
+            className="font-semibold text-green-700 hover:text-green-900"
+          >
             {isLogin ? "Create an account" : "Sign in here"}
-          </span>
+          </button>
         </div>
       </div>
     </div>

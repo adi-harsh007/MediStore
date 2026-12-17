@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from "react";
+import { CheckCircle, WarningCircle, Info, XCircle, X } from "@phosphor-icons/react";
 import Admin from "./pages/AdminPage.jsx";
 import Navbar from "./components/Navbar.jsx";
+import Footer from "./components/Footer.jsx";
 import HomePage from "./pages/HomePage.jsx";
 import ListingPage from "./pages/ListingPage.jsx";
 import DetailPage from "./pages/DetailPage.jsx";
@@ -9,7 +11,30 @@ import AuthPage from "./pages/AuthPage.jsx";
 import ProfilePage from "./pages/ProfilePage.jsx";
 import MyOrdersPage from "./pages/MyOrdersPage.jsx";
 import WishlistPage from "./pages/WishlistPage.jsx";
-import { s, API } from "./utils/theme.js";
+import { API } from "./utils/theme.js";
+
+const TOAST_STYLES = {
+  success: {
+    container: "bg-emerald-900 text-white border-emerald-700",
+    Icon: CheckCircle,
+    iconColor: "text-emerald-300",
+  },
+  error: {
+    container: "bg-red-900 text-white border-red-700",
+    Icon: XCircle,
+    iconColor: "text-red-300",
+  },
+  warning: {
+    container: "bg-amber-900 text-white border-amber-700",
+    Icon: WarningCircle,
+    iconColor: "text-amber-300",
+  },
+  info: {
+    container: "bg-sky-900 text-white border-sky-700",
+    Icon: Info,
+    iconColor: "text-sky-300",
+  },
+};
 
 export default function App() {
   const [page, setPage] = useState(() => {
@@ -25,38 +50,39 @@ export default function App() {
     setToast({ message, type });
     setTimeout(() => setToast(null), 3500);
   };
+
   const [user, setUser] = useState(null);
   const [products, setProducts] = useState([]);
   const [currentPage, setCurrentPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [userLoading, setUserLoading] = useState(!!localStorage.getItem("token"));
   const [categoryData, setCategoryData] = useState([]);
+  const [wishlist, setWishlist] = useState([]);
 
-  // Load user-specific cart when user changes
   useEffect(() => {
     if (user) {
       try {
         const saved = localStorage.getItem(`cart_${user.id}`);
         setCart(saved ? JSON.parse(saved) : []);
-      } catch { setCart([]); }
+      } catch {
+        setCart([]);
+      }
     } else {
       setCart([]);
     }
   }, [user]);
 
-  // Persist cart to localStorage whenever it changes (user-specific)
   useEffect(() => {
     if (user) {
       localStorage.setItem(`cart_${user.id}`, JSON.stringify(cart));
     }
   }, [cart, user]);
 
-  // Sync page state with URL hash
   useEffect(() => {
     window.location.hash = page;
+    window.scrollTo({ top: 0, behavior: "auto" });
   }, [page]);
 
-  // Listen for browser back/forward navigation
   useEffect(() => {
     const onHashChange = () => {
       const hash = window.location.hash.replace("#", "") || "home";
@@ -68,20 +94,21 @@ export default function App() {
 
   const fetchProducts = (pageNum = 1) => {
     fetch(`${API}/api/products?page=${pageNum}&limit=12`)
-      .then(res => res.json())
-      .then(data => {
-        const formatted = data.products.map(p => ({
-          ...p,
-          tags: [p.prescriptionRequired ? "Rx Only" : "OTC"],
-          prescription: p.prescriptionRequired
-        })).filter(p => p.isActive !== false);
-        
+      .then((res) => res.json())
+      .then((data) => {
+        const formatted = (data.products || [])
+          .map((p) => ({
+            ...p,
+            tags: [p.prescriptionRequired ? "Rx Only" : "OTC"],
+            prescription: p.prescriptionRequired,
+          }))
+          .filter((p) => p.isActive !== false);
+
         if (pageNum === 1) {
           setProducts(formatted);
         } else {
-          setProducts(prev => {
-            // Prevent duplicates if clicked twice quickly
-            const newProducts = formatted.filter(newP => !prev.some(p => p.id === newP.id));
+          setProducts((prev) => {
+            const newProducts = formatted.filter((newP) => !prev.some((p) => p.id === newP.id));
             return [...prev, ...newProducts];
           });
         }
@@ -93,21 +120,19 @@ export default function App() {
 
   const fetchCategories = () => {
     fetch(`${API}/api/products/categories`)
-      .then(res => res.json())
-      .then(data => setCategoryData(data.categories || []))
+      .then((res) => res.json())
+      .then((data) => setCategoryData(data.categories || []))
       .catch(console.error);
   };
 
-  const [wishlist, setWishlist] = useState([]);
-  
   const fetchWishlist = (token) => {
     fetch(`${API}/api/user/wishlist`, {
-      headers: { Authorization: `Bearer ${token}` }
+      headers: { Authorization: `Bearer ${token}` },
     })
-      .then(res => res.json())
-      .then(data => {
+      .then((res) => res.json())
+      .then((data) => {
         if (Array.isArray(data)) {
-          setWishlist(data.map(item => item.product));
+          setWishlist(data.map((item) => item.product));
         }
       })
       .catch(console.error);
@@ -119,29 +144,27 @@ export default function App() {
 
     const token = localStorage.getItem("token");
     if (token) {
-      // Verify user with backend instead of trusting localStorage alone
       fetch(`${API}/api/user/profile`, {
-        headers: { Authorization: `Bearer ${token}` }
+        headers: { Authorization: `Bearer ${token}` },
       })
-        .then(r => {
+        .then((r) => {
           if (!r.ok) throw new Error("Invalid token");
           return r.json();
         })
-        .then(data => {
+        .then((data) => {
           const verifiedUser = {
             id: data.id,
             name: data.name,
             email: data.email,
             role: data.role,
-            isAdmin: data.role === "ADMIN"
+            isAdmin: data.role === "ADMIN",
           };
           localStorage.setItem("user", JSON.stringify(verifiedUser));
           setUser(verifiedUser);
           setUserLoading(false);
-          fetchWishlist(token); // Load wishlist on successful login
+          fetchWishlist(token);
         })
         .catch(() => {
-          // Token expired or invalid — clear it
           localStorage.removeItem("token");
           localStorage.removeItem("user");
           setUser(null);
@@ -154,9 +177,9 @@ export default function App() {
   }, []);
 
   const onAddToCart = (product) => {
-    setCart(prev => {
-      const existing = prev.find(i => i.id === product.id);
-      if (existing) return prev.map(i => i.id === product.id ? { ...i, qty: i.qty + 1 } : i);
+    setCart((prev) => {
+      const existing = prev.find((i) => i.id === product.id);
+      if (existing) return prev.map((i) => (i.id === product.id ? { ...i, qty: i.qty + 1 } : i));
       return [...prev, { ...product, qty: 1 }];
     });
     showToast(`${product.name} added to cart`, "success");
@@ -169,86 +192,149 @@ export default function App() {
       return;
     }
     const token = localStorage.getItem("token");
-    const isWishlisted = wishlist.some(p => p.id === product.id);
+    const isWishlisted = wishlist.some((p) => p.id === product.id);
 
     if (isWishlisted) {
-      // Optimistic update
-      setWishlist(prev => prev.filter(p => p.id !== product.id));
+      setWishlist((prev) => prev.filter((p) => p.id !== product.id));
       showToast(`${product.name} removed from wishlist`, "info");
-      
+
       fetch(`${API}/api/user/wishlist/${product.id}`, {
         method: "DELETE",
-        headers: { Authorization: `Bearer ${token}` }
-      }).catch(err => {
+        headers: { Authorization: `Bearer ${token}` },
+      }).catch((err) => {
         console.error(err);
-        fetchWishlist(token); // Revert on failure
+        fetchWishlist(token);
       });
     } else {
-      // Optimistic update
-      setWishlist(prev => [product, ...prev]);
+      setWishlist((prev) => [product, ...prev]);
       showToast(`${product.name} added to wishlist`, "success");
 
       fetch(`${API}/api/user/wishlist`, {
         method: "POST",
-        headers: { 
+        headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${token}` 
+          Authorization: `Bearer ${token}`,
         },
-        body: JSON.stringify({ productId: product.id })
-      }).catch(err => {
+        body: JSON.stringify({ productId: product.id }),
+      }).catch((err) => {
         console.error(err);
-        fetchWishlist(token); // Revert on failure
+        fetchWishlist(token);
       });
     }
   };
 
-  const cartCount = cart.reduce((s, i) => s + i.qty, 0);
+  const cartCount = cart.reduce((sum, item) => sum + item.qty, 0);
 
-  // Protect admin route
   useEffect(() => {
-    if (userLoading) return; // Wait for user to load
+    if (userLoading) return;
     if (page === "admin" && (!user || !user.isAdmin)) {
       setPage("home");
     }
   }, [page, user, userLoading]);
 
+  const showFooter = page !== "admin" && page !== "auth";
+
   return (
-    <div style={s.app}>
-      <style>{`
-        @keyframes slideInToast {
-          from { transform: translateX(120%); opacity: 0; }
-          to { transform: translateX(0); opacity: 1; }
-        }
-        @keyframes spin {
-          to { transform: rotate(360deg); }
-        }
-      `}</style>
-      <Navbar page={page} setPage={setPage} cartCount={cartCount} user={user} setUser={setUser} setCart={setCart} wishlistCount={wishlist.length} setActiveCategory={setSelectedCategory} />
-      {page === "home" && <HomePage products={products} setPage={setPage} setActiveCategory={setSelectedCategory} setSelectedProduct={setSelectedProduct} onAddToCart={onAddToCart} categoryData={categoryData} user={user} showToast={showToast} wishlist={wishlist} toggleWishlist={toggleWishlist} />}
-      {page === "listing" && <ListingPage setPage={setPage} selectedCat={selectedCategory} setSelectedCat={setSelectedCategory} setSelectedProduct={setSelectedProduct} onAddToCart={onAddToCart} categoryData={categoryData} wishlist={wishlist} toggleWishlist={toggleWishlist} />}
-      {page === "detail" && <DetailPage product={selectedProduct} setPage={setPage} cart={cart} onAddToCart={onAddToCart} user={user} showToast={showToast} wishlist={wishlist} toggleWishlist={toggleWishlist} />}
-      {page === "cart" && <CartPage cart={cart} setCart={setCart} setPage={setPage} showToast={showToast} />}
-      {page === "wishlist" && <WishlistPage wishlist={wishlist} setPage={setPage} setSelectedProduct={setSelectedProduct} onAddToCart={onAddToCart} toggleWishlist={toggleWishlist} user={user} />}
-      {page === "auth" && <AuthPage setPage={setPage} setUser={setUser} />}
-      {page === "profile" && user && <ProfilePage setPage={setPage} user={user} setUser={setUser} />}
-      {page === "my-orders" && user && <MyOrdersPage setPage={setPage} />}
-      {page === "admin" && user && user.isAdmin && <Admin />}
-      {toast && (() => {
-        const cfg = {
-          success: { bg: "linear-gradient(135deg, #065F46, #047857)", icon: "✓", iconBg: "rgba(255,255,255,0.2)", color: "#fff" },
-          error:   { bg: "linear-gradient(135deg, #991B1B, #DC2626)", icon: "✗", iconBg: "rgba(255,255,255,0.2)", color: "#fff" },
-          warning: { bg: "linear-gradient(135deg, #92400E, #D97706)", icon: "!", iconBg: "rgba(255,255,255,0.2)", color: "#fff" },
-          info:    { bg: "linear-gradient(135deg, #1E40AF, #3B82F6)", icon: "i", iconBg: "rgba(255,255,255,0.2)", color: "#fff" },
-        };
-        const t = cfg[toast.type] || cfg.success;
-        return (
-          <div style={{ ...s.toast, background: t.bg, color: t.color }}>
-            <div style={{ width: 26, height: 26, borderRadius: 8, background: t.iconBg, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 13, fontWeight: 800, flexShrink: 0 }}>{t.icon}</div>
-            {toast.message}
-            <button onClick={() => setToast(null)} style={{ background: "none", border: "none", color: "rgba(255,255,255,0.6)", fontSize: 18, cursor: "pointer", marginLeft: 8, lineHeight: 1, padding: 0 }}>✕</button>
-          </div>
-        );
-      })()}
+    <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-lg focus:bg-sky-700 focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-white focus:shadow-lg"
+      >
+        Skip to main content
+      </a>
+
+      <Navbar
+        page={page}
+        setPage={setPage}
+        cartCount={cartCount}
+        user={user}
+        setUser={setUser}
+        setCart={setCart}
+        wishlistCount={wishlist.length}
+        setActiveCategory={setSelectedCategory}
+      />
+
+      <main id="main-content" className="flex-1">
+        {page === "home" && (
+          <HomePage
+            products={products}
+            setPage={setPage}
+            setActiveCategory={setSelectedCategory}
+            setSelectedProduct={setSelectedProduct}
+            onAddToCart={onAddToCart}
+            categoryData={categoryData}
+            user={user}
+            showToast={showToast}
+            wishlist={wishlist}
+            toggleWishlist={toggleWishlist}
+          />
+        )}
+        {page === "listing" && (
+          <ListingPage
+            setPage={setPage}
+            selectedCat={selectedCategory}
+            setSelectedCat={setSelectedCategory}
+            setSelectedProduct={setSelectedProduct}
+            onAddToCart={onAddToCart}
+            categoryData={categoryData}
+            wishlist={wishlist}
+            toggleWishlist={toggleWishlist}
+          />
+        )}
+        {page === "detail" && (
+          <DetailPage
+            product={selectedProduct}
+            setPage={setPage}
+            cart={cart}
+            onAddToCart={onAddToCart}
+            user={user}
+            showToast={showToast}
+            wishlist={wishlist}
+            toggleWishlist={toggleWishlist}
+          />
+        )}
+        {page === "cart" && <CartPage cart={cart} setCart={setCart} setPage={setPage} showToast={showToast} />}
+        {page === "wishlist" && (
+          <WishlistPage
+            wishlist={wishlist}
+            setPage={setPage}
+            setSelectedProduct={setSelectedProduct}
+            onAddToCart={onAddToCart}
+            toggleWishlist={toggleWishlist}
+            user={user}
+          />
+        )}
+        {page === "auth" && <AuthPage setPage={setPage} setUser={setUser} />}
+        {page === "profile" && user && <ProfilePage setPage={setPage} user={user} setUser={setUser} />}
+        {page === "my-orders" && user && <MyOrdersPage setPage={setPage} />}
+        {page === "admin" && user && user.isAdmin && <Admin />}
+      </main>
+
+      {showFooter && <Footer setPage={setPage} setActiveCategory={setSelectedCategory} />}
+
+      {toast &&
+        (() => {
+          const cfg = TOAST_STYLES[toast.type] || TOAST_STYLES.success;
+          const Icon = cfg.Icon;
+          return (
+            <div
+              role="status"
+              aria-live="polite"
+              className={`animate-toast-in fixed bottom-5 right-5 z-50 flex items-center gap-3 rounded-xl border px-4 py-3 text-sm font-medium shadow-xl max-w-md ${cfg.container}`}
+            >
+              <Icon size={20} weight="fill" className={`shrink-0 ${cfg.iconColor}`} aria-hidden="true" />
+              <span className="flex-1 leading-snug">{toast.message}</span>
+              <button
+                type="button"
+                onClick={() => setToast(null)}
+                aria-label="Dismiss notification"
+                className="rounded-md p-1 text-white/70 hover:text-white hover:bg-white/10 transition-colors"
+              >
+                <X size={16} weight="bold" aria-hidden="true" />
+              </button>
+            </div>
+          );
+        })()}
     </div>
   );
 }
