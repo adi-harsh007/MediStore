@@ -16,15 +16,6 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Validate DATABASE_URL secret
-        env:
-          DATABASE_URL: ${{ secrets.DATABASE_URL }}
-        run: |
-          if [ -z "$DATABASE_URL" ]; then
-            echo "::error::Missing DATABASE_URL secret. Add it in GitHub Repo -> Settings -> Secrets and variables -> Actions."
-            exit 1
-          fi
-
       - name: Ensure PostgreSQL client is available
         run: |
           if ! command -v psql >/dev/null 2>&1; then
@@ -32,10 +23,70 @@ jobs:
             sudo apt-get install -y postgresql-client
           fi
 
-      - name: Execute keep-alive query against Supabase
+      - name: Sanitize DATABASE_URL and ping Supabase
         env:
-          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          RAW_DATABASE_URL: ${{ secrets.DATABASE_URL }}
         run: |
-          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c 'SELECT NOW() AS pinged_at, COUNT(*) AS active_products FROM "Product";'
-          echo "Supabase database is awake and responding."
+          python3 - <<'EOF'
+          import os
+          import subprocess
+          import sys
+          from urllib.parse import urlparse, parse_qsl, urlencode, urlunparse
 
+          raw = (os.environ.get("RAW_DATABASE_URL") or "").strip().strip('"').strip("'")
+          if not raw:
+              print("::error::Missing DATABASE_URL secret. Add it in GitHub Repo -> Settings -> Secrets and variables -> Actions.")
+              sys.exit(1)
+
+          parsed = urlparse(raw)
+          host = parsed.hostname or ""
+          port = parsed.port or 5432
+          print(f"Connecting to host={host} port={port} db={parsed.path.lstrip('/') or 'postgres'}")
+
+          if host.startswith("db.") and host.endswith(".supabase.co"):
+              print("::warning::Direct Supabase host (db.*.supabase.co) is IPv6-only and often unreachable from GitHub Actions. Use the Supabase Session Pooler URI (*.pooler.supabase.com:5432) instead.")
+
+          # Strip Prisma-only query parameters that psql/libpq rejects
+          prisma_only_params = {
+              "pgbouncer",
+              "connection_limit",
+              "pool_timeout",
+              "schema",
+              "statement_cache_size",
+              "connect_timeout",
+          }
+          query_params = [
+              (k, v) for k, v in parse_qsl(parsed.query, keep_blank_values=True)
+              if k.lower() not in prisma_only_params
+          ]
+          if not any(k.lower() == "sslmode" for k, _ in query_params):
+              query_params.append(("sslmode", "require"))
+
+          sanitized = urlunparse(parsed._replace(query=urlencode(query_params)))
+
+          env = os.environ.copy()
+          env["PGCONNECT_TIMEOUT"] = "15"
+
+          res = subprocess.run(
+              [
+                  "psql",
+                  sanitized,
+                  "-v",
+                  "ON_ERROR_STOP=1",
+                  "-c",
+                  'SELECT NOW() AS pinged_at, COUNT(*) AS active_products FROM "Product";',
+              ],
+              env=env,
+              text=True,
+              capture_output=True,
+          )
+          if res.stdout:
+              print(res.stdout)
+          if res.returncode != 0:
+              if res.stderr:
+                  print(res.stderr, file=sys.stderr)
+              print("::error::Failed to query Supabase PostgreSQL. Check the error above (common causes: paused project in Supabase dashboard, wrong password/secret, or using IPv6-only db.*.supabase.co instead of Session Pooler *.pooler.supabase.com).")
+              sys.exit(res.returncode)
+
+          print("Supabase database is awake and responding.")
+          EOF
