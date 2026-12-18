@@ -13,9 +13,6 @@ export default function WishlistPage({
   return (
     <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-8 space-y-6">
       <div>
-        <div className="font-mono text-xs font-bold uppercase tracking-wider text-green-700 mb-1">
-          Personal Refills
-        </div>
         <h1 className="font-heading text-3xl font-bold text-slate-900">Saved Formulations</h1>
         <p className="mt-1 text-sm text-slate-600 tabular-nums">
           {wishlist.length} item{wishlist.length !== 1 ? "s" : ""} in your wishlist
@@ -35,11 +32,9 @@ export default function WishlistPage({
           {wishlist.map((p) => (
             <ProductCard
               key={p.id}
+              headingLevel="h2"
               product={p}
-              onClick={() => {
-                setSelectedProduct(p);
-                setPage("detail");
-              }}
+              onClick={() => setSelectedProduct(p)}
               onAddToCart={onAddToCart}
               isWishlisted={true}
               onToggleWishlist={() => toggleWishlist(p)}

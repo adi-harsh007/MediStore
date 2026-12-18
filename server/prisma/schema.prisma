@@ -8,20 +8,20 @@ datasource db {
 }
 
 model User {
-  id               String    @id @default(uuid())
+  id               String     @id @default(uuid())
   name             String
-  email            String    @unique
+  email            String     @unique
   passwordHash     String
   phone            String?
-  address          String?   @db.Text
-  emailVerified    Boolean   @default(false)
+  address          String?    @db.Text
+  emailVerified    Boolean    @default(false)
   verificationCode String?
   codeExpiry       DateTime?
-  role             Role      @default(USER)
+  role             Role       @default(USER)
   orders           Order[]
   reviews          Review[]
   wishlists        Wishlist[]
-  createdAt        DateTime  @default(now())
+  createdAt        DateTime   @default(now())
 }
 
 enum Role {
@@ -39,6 +39,11 @@ model Product {
   color                String
   description          String      @db.Text
   dosage               String
+  composition          String?
+  storageInstructions  String?
+  batchNumber          String?
+  expiryDate           String?
+  contraindications    String?     @db.Text
   prescriptionRequired Boolean     @default(false)
   inStock              Boolean     @default(true)
   stock                Int         @default(100)
@@ -51,14 +56,14 @@ model Product {
 }
 
 model Review {
-  id          String   @id @default(uuid())
-  rating      Int      // 1 to 5
-  comment     String   @db.Text
-  user        User     @relation(fields: [userId], references: [id])
-  userId      String
-  product     Product  @relation(fields: [productId], references: [id])
-  productId   Int
-  createdAt   DateTime @default(now())
+  id        String   @id @default(uuid())
+  rating    Int      // 1 to 5
+  comment   String   @db.Text
+  user      User     @relation(fields: [userId], references: [id])
+  userId    String
+  product   Product  @relation(fields: [productId], references: [id])
+  productId Int
+  createdAt DateTime @default(now())
 }
 
 model Wishlist {
@@ -73,15 +78,19 @@ model Wishlist {
 }
 
 model Order {
-  id           String      @id @default(uuid())
-  user         User        @relation(fields: [userId], references: [id])
-  userId       String
-  totalAmount  Float
-  status       OrderStatus @default(PENDING)
-  paymentId    String?
+  id              String      @id @default(uuid())
+  user            User        @relation(fields: [userId], references: [id])
+  userId          String
+  totalAmount     Float
+  status          OrderStatus @default(PENDING)
+  paymentId       String?
   prescriptionUrl String?
-  items        OrderItem[]
-  createdAt    DateTime    @default(now())
+  rxStatus        RxStatus    @default(NOT_REQUIRED)
+  rxReviewNote    String?     @db.Text
+  deliveryPincode String?
+  deliveryEta     String?
+  items           OrderItem[]
+  createdAt       DateTime    @default(now())
 }
 
 enum OrderStatus {
@@ -93,11 +102,34 @@ enum OrderStatus {
   CANCELLED
 }
 
+enum RxStatus {
+  NOT_REQUIRED
+  PENDING_REVIEW
+  APPROVED
+  REJECTED
+}
+
+model DeliveryZone {
+  id            String       @id @default(uuid())
+  prefix        String       @unique
+  city          String
+  tier          DeliveryTier @default(EXPRESS)
+  etaLabel      String
+  isServiceable Boolean      @default(true)
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+}
+
+enum DeliveryTier {
+  EXPRESS
+  STANDARD
+}
+
 model OrderItem {
-  id          String   @id @default(uuid())
-  order       Order    @relation(fields: [orderId], references: [id])
+  id          String  @id @default(uuid())
+  order       Order   @relation(fields: [orderId], references: [id])
   orderId     String
-  product     Product  @relation(fields: [productId], references: [id])
+  product     Product @relation(fields: [productId], references: [id])
   productId   Int
   quantity    Int
   priceAtTime Float

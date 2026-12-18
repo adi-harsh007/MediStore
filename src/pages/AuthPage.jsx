@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { GoogleLogin } from "@react-oauth/google";
-import { EnvelopeSimple, ShieldCheck, CheckCircle, WarningCircle } from "@phosphor-icons/react";
+import { EnvelopeSimple, CheckCircle, WarningCircle, Eye, EyeSlash } from "@phosphor-icons/react";
 import { API } from "../utils/theme";
 import Button from "../components/ui/Button";
 import FormField, { inputBaseClass } from "../components/ui/FormField";
@@ -9,6 +9,7 @@ export default function AuthPage({ setPage, setUser }) {
   const [isLogin, setIsLogin] = useState(true);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [name, setName] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -25,6 +26,20 @@ export default function AuthPage({ setPage, setUser }) {
     return () => clearTimeout(t);
   }, [resendTimer]);
 
+  const completeAuth = (data) => {
+    const userData = {
+      ...data.user,
+      phone: data.user?.phone || "",
+      address: data.user?.address || "",
+      token: data.token,
+      isAdmin: data.user.role === "ADMIN",
+    };
+    localStorage.setItem("token", data.token);
+    localStorage.setItem("user", JSON.stringify(userData));
+    setUser(userData);
+    setPage(userData.isAdmin ? "admin" : "home");
+  };
+
   const handleGoogleSuccess = async (credentialResponse) => {
     setError("");
     setLoading(true);
@@ -36,12 +51,7 @@ export default function AuthPage({ setPage, setUser }) {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Google login failed");
-
-      const userData = { ...data.user, token: data.token, isAdmin: data.user.role === "ADMIN" };
-      localStorage.setItem("token", data.token);
-      localStorage.setItem("user", JSON.stringify(userData));
-      setUser(userData);
-      setPage(userData.isAdmin ? "admin" : "home");
+      completeAuth(data);
     } catch (err) {
       setError(err.message);
     }
@@ -72,12 +82,7 @@ export default function AuthPage({ setPage, setUser }) {
       }
 
       if (!res.ok) throw new Error(data.error || "Authentication failed");
-
-      const userData = { ...data.user, token: data.token, isAdmin: data.user.role === "ADMIN" };
-      localStorage.setItem("token", data.token);
-      localStorage.setItem("user", JSON.stringify(userData));
-      setUser(userData);
-      setPage(userData.isAdmin ? "admin" : "home");
+      completeAuth(data);
     } catch (err) {
       setError(err.message);
     }
@@ -95,12 +100,7 @@ export default function AuthPage({ setPage, setUser }) {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Verification failed");
-
-      const userData = { ...data.user, token: data.token, isAdmin: data.user.role === "ADMIN" };
-      localStorage.setItem("token", data.token);
-      localStorage.setItem("user", JSON.stringify(userData));
-      setUser(userData);
-      setPage("home");
+      completeAuth(data);
     } catch (err) {
       setOtpMsg(err.message);
     }
@@ -189,7 +189,7 @@ export default function AuthPage({ setPage, setUser }) {
           <div className="text-center text-sm space-y-2 pt-1">
             <div>
               {resendTimer > 0 ? (
-                <span className="text-slate-500">
+                <span className="text-slate-600">
                   Resend code in <strong className="font-mono text-slate-900">{resendTimer}s</strong>
                 </span>
               ) : (
@@ -203,7 +203,7 @@ export default function AuthPage({ setPage, setUser }) {
               )}
             </div>
             <div>
-              <span className="text-slate-500">Wrong email? </span>
+              <span className="text-slate-600">Wrong email? </span>
               <button
                 type="button"
                 onClick={() => {
@@ -226,17 +226,13 @@ export default function AuthPage({ setPage, setUser }) {
     <div className="min-h-[calc(100vh-65px)] flex items-center justify-center px-4 py-10 bg-slate-50">
       <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-7 sm:p-8 shadow-sm space-y-6">
         <div>
-          <div className="inline-flex items-center gap-1.5 font-mono text-[11px] font-bold uppercase tracking-wider text-green-700 mb-2">
-            <ShieldCheck size={15} weight="fill" aria-hidden="true" />
-            Patient &amp; Dispensary Portal
-          </div>
           <h1 className="font-heading text-2xl font-bold text-slate-900">
             {isLogin ? "Sign In to MediStore" : "Create Your Account"}
           </h1>
           <p className="mt-1 text-sm text-slate-600">
             {isLogin
               ? "Access your prescriptions, orders, and saved formulations"
-              : "Register for verified medicine delivery & Rx tracking"}
+              : "Register for verified medicine delivery and prescription tracking"}
           </p>
         </div>
 
@@ -257,7 +253,7 @@ export default function AuthPage({ setPage, setUser }) {
                 id="auth-name"
                 type="text"
                 autoComplete="name"
-                placeholder="Dr. Ananya Sharma"
+                placeholder="Ananya Sharma"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 required
@@ -283,18 +279,36 @@ export default function AuthPage({ setPage, setUser }) {
             id="auth-password"
             label="Password"
             required
-            hint={!isLogin ? "Minimum 8 characters" : undefined}
+            hint={
+              !isLogin
+                ? "Minimum 8 characters"
+                : "Trouble signing in? Sign in with Google below or email support@medistore.in."
+            }
           >
-            <input
-              id="auth-password"
-              type="password"
-              autoComplete={isLogin ? "current-password" : "new-password"}
-              placeholder="••••••••"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-              className={inputBaseClass}
-            />
+            <div className="relative">
+              <input
+                id="auth-password"
+                type={showPassword ? "text" : "password"}
+                autoComplete={isLogin ? "current-password" : "new-password"}
+                placeholder="••••••••"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                required
+                className={`${inputBaseClass} pr-11`}
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((v) => !v)}
+                aria-label={showPassword ? "Hide password" : "Show password"}
+                className="absolute right-1.5 top-1/2 -translate-y-1/2 inline-flex h-9 w-9 items-center justify-center rounded-md text-slate-500 hover:text-slate-800 hover:bg-slate-100"
+              >
+                {showPassword ? (
+                  <EyeSlash size={17} weight="regular" aria-hidden="true" />
+                ) : (
+                  <Eye size={17} weight="regular" aria-hidden="true" />
+                )}
+              </button>
+            </div>
           </FormField>
 
           <Button type="submit" variant="primary" size="lg" fullWidth loading={loading}>
@@ -304,7 +318,7 @@ export default function AuthPage({ setPage, setUser }) {
 
         <div className="relative flex items-center">
           <div className="flex-1 border-t border-slate-200" />
-          <span className="px-3 font-mono text-[11px] font-bold text-slate-400">OR</span>
+          <span className="px-3 font-mono text-[11px] font-bold text-slate-500">OR</span>
           <div className="flex-1 border-t border-slate-200" />
         </div>
 

@@ -25,7 +25,6 @@ const upload = multer({ storage });
 
 const router = express.Router();
 
-// Check if Razorpay keys are configured (not placeholder)
 const hasRazorpay = process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_ID !== "rzp_test_YourKeyId";
 
 let razorpay = null;
@@ -43,7 +42,6 @@ router.post("/upload", authMiddleware, upload.single("prescription"), (req, res)
     if (!req.file) {
       return res.status(400).json({ error: "No file uploaded" });
     }
-    // Cloudinary returns the full URL in req.file.path
     res.json({ url: req.file.path });
   } catch (err) {
     console.error("Upload error:", err.message);
@@ -54,37 +52,45 @@ router.post("/upload", authMiddleware, upload.single("prescription"), (req, res)
 // Create an order
 router.post("/", authMiddleware, async (req, res) => {
   try {
-    const { items, prescriptionUrl } = req.body;
+    const { items, prescriptionUrl, deliveryPincode, deliveryEta } = req.body;
     const userId = req.user.userId;
 
-    // --- Validate items array ---
     if (!items || !Array.isArray(items) || items.length === 0) {
       return res.status(400).json({ error: "Order must contain at least one item" });
     }
 
-    // Validate each item has required fields
     for (const item of items) {
-      if (!item.productId || !item.quantity || typeof item.quantity !== "number" || item.quantity < 1 || !Number.isInteger(item.quantity)) {
+      if (
+        !item.productId ||
+        !item.quantity ||
+        typeof item.quantity !== "number" ||
+        item.quantity < 1 ||
+        !Number.isInteger(item.quantity)
+      ) {
         return res.status(400).json({ error: "Each item must have a valid productId and quantity (positive integer)" });
       }
     }
 
-    // --- Fetch products from DB to calculate real prices ---
-    const productIds = items.map(i => i.productId);
+    const productIds = items.map((i) => i.productId);
     const products = await prisma.product.findMany({
-      where: { id: { in: productIds } }
+      where: { id: { in: productIds } },
     });
 
-    // Verify all products exist
     if (products.length !== productIds.length) {
-      const foundIds = products.map(p => p.id);
-      const missing = productIds.filter(id => !foundIds.includes(id));
+      const foundIds = products.map((p) => p.id);
+      const missing = productIds.filter((id) => !foundIds.includes(id));
       return res.status(400).json({ error: `Products not found: ${missing.join(", ")}` });
     }
 
-    // Check stock availability and quantities
+    const rxRequired = products.some((p) => p.prescriptionRequired);
+    if (rxRequired && !prescriptionUrl) {
+      return res.status(400).json({
+        error: "A valid prescription upload is required for Rx medications in your order.",
+      });
+    }
+
     const outOfStock = [];
-    const itemMap = new Map(items.map(i => [i.productId, i.quantity]));
+    const itemMap = new Map(items.map((i) => [i.productId, i.quantity]));
     for (const p of products) {
       const requestedQty = itemMap.get(p.id);
       if (!p.inStock || p.stock < requestedQty) {
@@ -95,41 +101,41 @@ router.post("/", authMiddleware, async (req, res) => {
       return res.status(400).json({ error: `Insufficient stock for: ${outOfStock.join(", ")}` });
     }
 
-    // Build price map and calculate server-side total
     const priceMap = {};
     for (const p of products) {
       priceMap[p.id] = p.price;
     }
 
     let totalAmount = 0;
-    const orderItems = items.map(item => {
+    const orderItems = items.map((item) => {
       const price = priceMap[item.productId];
       totalAmount += price * item.quantity;
       return {
         productId: item.productId,
         quantity: item.quantity,
-        priceAtTime: price
+        priceAtTime: price,
       };
     });
 
-    // Round to 2 decimal places
     totalAmount = Math.round(totalAmount * 100) / 100;
 
-    // Decrement stock for the ordered items
-    const stockUpdates = items.map(item => 
+    const stockUpdates = items.map((item) =>
       prisma.product.update({
         where: { id: item.productId },
-        data: { stock: { decrement: item.quantity } }
+        data: { stock: { decrement: item.quantity } },
       })
     );
     await Promise.all(stockUpdates);
 
+    const rxStatus = rxRequired || prescriptionUrl ? "PENDING_REVIEW" : "NOT_REQUIRED";
+    const cleanPincode = typeof deliveryPincode === "string" && deliveryPincode.trim() ? deliveryPincode.trim() : null;
+    const cleanEta = typeof deliveryEta === "string" && deliveryEta.trim() ? deliveryEta.trim() : null;
+
     if (razorpay) {
-      // --- Razorpay flow ---
       const options = {
         amount: Math.round(totalAmount * 100),
         currency: "INR",
-        receipt: `receipt_order_${Date.now()}`
+        receipt: `receipt_order_${Date.now()}`,
       };
       const razorpayOrder = await razorpay.orders.create(options);
 
@@ -139,8 +145,11 @@ router.post("/", authMiddleware, async (req, res) => {
           totalAmount,
           paymentId: razorpayOrder.id,
           prescriptionUrl: prescriptionUrl || null,
-          items: { create: orderItems }
-        }
+          rxStatus,
+          deliveryPincode: cleanPincode,
+          deliveryEta: cleanEta,
+          items: { create: orderItems },
+        },
       });
 
       return res.json({
@@ -149,29 +158,64 @@ router.post("/", authMiddleware, async (req, res) => {
         razorpayKeyId: process.env.RAZORPAY_KEY_ID,
         amount: razorpayOrder.amount,
         currency: razorpayOrder.currency,
-        useRazorpay: true
+        useRazorpay: true,
       });
     } else {
-      // --- Direct order (no payment gateway) ---
       const order = await prisma.order.create({
         data: {
           userId,
           totalAmount,
           status: "PENDING",
           prescriptionUrl: prescriptionUrl || null,
-          items: { create: orderItems }
+          rxStatus,
+          deliveryPincode: cleanPincode,
+          deliveryEta: cleanEta,
+          items: { create: orderItems },
         },
-        include: { items: true }
+        include: { items: true },
       });
 
       return res.json({
         orderId: order.id,
         message: "Order placed successfully!",
-        useRazorpay: false
+        useRazorpay: false,
       });
     }
   } catch (err) {
     console.error("Create order error:", err.message);
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+// Replace prescription on an existing order (Rx rejection recovery)
+router.put("/:id/prescription", authMiddleware, async (req, res) => {
+  try {
+    const { prescriptionUrl } = req.body;
+    if (!prescriptionUrl || typeof prescriptionUrl !== "string") {
+      return res.status(400).json({ error: "A valid replacement prescription URL is required." });
+    }
+
+    const order = await prisma.order.findUnique({ where: { id: req.params.id } });
+    if (!order || order.userId !== req.user.userId) {
+      return res.status(404).json({ error: "Order not found." });
+    }
+    if (order.status === "CANCELLED" || order.status === "DELIVERED") {
+      return res.status(400).json({ error: "Cannot update prescription on a completed or cancelled order." });
+    }
+
+    const updated = await prisma.order.update({
+      where: { id: order.id },
+      data: {
+        prescriptionUrl,
+        rxStatus: "PENDING_REVIEW",
+        rxReviewNote: null,
+      },
+      include: { items: { include: { product: true } } },
+    });
+
+    res.json(updated);
+  } catch (err) {
+    console.error("Replace prescription error:", err.message);
     res.status(500).json({ error: "Server error" });
   }
 });
@@ -181,12 +225,10 @@ router.post("/verify", authMiddleware, async (req, res) => {
   try {
     const { razorpay_order_id, razorpay_payment_id, razorpay_signature } = req.body;
 
-    // All three fields are required for verification
     if (!razorpay_order_id || !razorpay_payment_id || !razorpay_signature) {
       return res.status(400).json({ error: "Missing payment verification fields" });
     }
 
-    // Verify the Razorpay signature using HMAC-SHA256
     const expectedSignature = crypto
       .createHmac("sha256", process.env.RAZORPAY_KEY_SECRET)
       .update(`${razorpay_order_id}|${razorpay_payment_id}`)
@@ -197,13 +239,12 @@ router.post("/verify", authMiddleware, async (req, res) => {
       return res.status(400).json({ error: "Payment verification failed" });
     }
 
-    // Signature is valid — update order status
     await prisma.order.updateMany({
-      where: { 
+      where: {
         paymentId: razorpay_order_id,
-        userId: req.user.userId
+        userId: req.user.userId,
       },
-      data: { status: "PENDING" }
+      data: { status: "PAID" },
     });
 
     res.json({ success: true });
@@ -219,7 +260,7 @@ router.get("/me", authMiddleware, async (req, res) => {
     const orders = await prisma.order.findMany({
       where: { userId: req.user.userId },
       include: { items: { include: { product: true } } },
-      orderBy: { createdAt: 'desc' }
+      orderBy: { createdAt: "desc" },
     });
     res.json(orders);
   } catch (err) {

@@ -5,7 +5,6 @@ const { authMiddleware, adminMiddleware } = require("../middleware/authMiddlewar
 
 const router = express.Router();
 
-// Rate limiting for admin routes: max 100 requests per 15 minutes
 const adminLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 100,
@@ -16,15 +15,32 @@ const adminLimiter = rateLimit({
 
 router.use(authMiddleware, adminMiddleware, adminLimiter);
 
-// Allowed product fields (whitelist)
 const ALLOWED_PRODUCT_FIELDS = [
-  "name", "category", "price", "originalPrice", "rating", "reviews",
-  "icon", "color", "description", "dosage", "prescriptionRequired",
-  "inStock", "stock", "isActive", "manufacturer"
+  "name",
+  "category",
+  "price",
+  "originalPrice",
+  "rating",
+  "reviews",
+  "icon",
+  "color",
+  "description",
+  "dosage",
+  "composition",
+  "storageInstructions",
+  "batchNumber",
+  "expiryDate",
+  "contraindications",
+  "prescriptionRequired",
+  "inStock",
+  "stock",
+  "isActive",
+  "manufacturer",
 ];
 
-// Valid order statuses
 const VALID_STATUSES = ["PENDING", "PROCESSING", "PAID", "SHIPPED", "DELIVERED", "CANCELLED"];
+const VALID_RX_STATUSES = ["NOT_REQUIRED", "PENDING_REVIEW", "APPROVED", "REJECTED"];
+const VALID_TIERS = ["EXPRESS", "STANDARD"];
 
 function pickProductFields(body) {
   const data = {};
@@ -40,12 +56,9 @@ function pickProductFields(body) {
 router.post("/products", async (req, res) => {
   try {
     const data = pickProductFields(req.body);
-
-    // Validate required fields
     if (!data.name || !data.category || !data.price || !data.manufacturer) {
       return res.status(400).json({ error: "Name, category, price, and manufacturer are required" });
     }
-
     const product = await prisma.product.create({ data });
     res.status(201).json(product);
   } catch (err) {
@@ -59,8 +72,8 @@ router.put("/products/:id", async (req, res) => {
   try {
     const data = pickProductFields(req.body);
     const product = await prisma.product.update({
-      where: { id: parseInt(req.params.id) },
-      data
+      where: { id: parseInt(req.params.id, 10) },
+      data,
     });
     res.json(product);
   } catch (err) {
@@ -69,12 +82,12 @@ router.put("/products/:id", async (req, res) => {
   }
 });
 
-// Delete product
+// Delete product (soft delete)
 router.delete("/products/:id", async (req, res) => {
   try {
     await prisma.product.update({
-      where: { id: parseInt(req.params.id) },
-      data: { isActive: false, inStock: false, stock: 0 }
+      where: { id: parseInt(req.params.id, 10) },
+      data: { isActive: false, inStock: false, stock: 0 },
     });
     res.status(204).send();
   } catch (err) {
@@ -87,8 +100,11 @@ router.delete("/products/:id", async (req, res) => {
 router.get("/orders", async (req, res) => {
   try {
     const orders = await prisma.order.findMany({
-      include: { user: { select: { name: true, email: true, phone: true, address: true } }, items: { include: { product: true } } },
-      orderBy: { createdAt: 'desc' }
+      include: {
+        user: { select: { name: true, email: true, phone: true, address: true } },
+        items: { include: { product: true } },
+      },
+      orderBy: { createdAt: "desc" },
     });
     res.json(orders);
   } catch (err) {
@@ -97,24 +113,133 @@ router.get("/orders", async (req, res) => {
   }
 });
 
-// Update order status
+// Update order status and/or pharmacist Rx verification
 router.put("/orders/:id", async (req, res) => {
   try {
-    const { status } = req.body;
+    const { status, rxStatus, rxReviewNote } = req.body;
+    const data = {};
 
-    // Validate status against enum
-    if (!status || !VALID_STATUSES.includes(status)) {
-      return res.status(400).json({ error: `Invalid status. Must be one of: ${VALID_STATUSES.join(", ")}` });
+    if (status !== undefined) {
+      if (!VALID_STATUSES.includes(status)) {
+        return res.status(400).json({ error: `Invalid status. Must be one of: ${VALID_STATUSES.join(", ")}` });
+      }
+      data.status = status;
     }
 
-    // Order IDs are UUIDs (strings), NOT integers
+    if (rxStatus !== undefined) {
+      if (!VALID_RX_STATUSES.includes(rxStatus)) {
+        return res.status(400).json({ error: `Invalid rxStatus. Must be one of: ${VALID_RX_STATUSES.join(", ")}` });
+      }
+      data.rxStatus = rxStatus;
+    }
+
+    if (rxReviewNote !== undefined) {
+      data.rxReviewNote = rxReviewNote === null ? null : String(rxReviewNote).trim() || null;
+    }
+
+    if (Object.keys(data).length === 0) {
+      return res.status(400).json({ error: "Provide status, rxStatus, or rxReviewNote to update." });
+    }
+
     const order = await prisma.order.update({
       where: { id: req.params.id },
-      data: { status }
+      data,
     });
     res.json(order);
   } catch (err) {
     console.error("Update order error:", err.message);
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+// --- Delivery Zone Management ---
+
+router.get("/delivery-zones", async (req, res) => {
+  try {
+    const zones = await prisma.deliveryZone.findMany({
+      orderBy: [{ tier: "asc" }, { prefix: "asc" }],
+    });
+    res.json(zones);
+  } catch (err) {
+    console.error("Get delivery zones error:", err.message);
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+router.post("/delivery-zones", async (req, res) => {
+  try {
+    const { prefix, city, tier = "EXPRESS", etaLabel, isServiceable = true } = req.body;
+    const cleanPrefix = (prefix || "").trim();
+    if (!/^[1-9][0-9]{2}([0-9]{3})?$/.test(cleanPrefix)) {
+      return res.status(400).json({ error: "PIN prefix must be 3 or 6 digits (cannot start with 0)." });
+    }
+    if (!city || !city.trim() || !etaLabel || !etaLabel.trim()) {
+      return res.status(400).json({ error: "City and ETA label are required." });
+    }
+    if (!VALID_TIERS.includes(tier)) {
+      return res.status(400).json({ error: `Invalid tier. Must be one of: ${VALID_TIERS.join(", ")}` });
+    }
+
+    const zone = await prisma.deliveryZone.create({
+      data: {
+        prefix: cleanPrefix,
+        city: city.trim(),
+        tier,
+        etaLabel: etaLabel.trim(),
+        isServiceable: Boolean(isServiceable),
+      },
+    });
+    res.status(201).json(zone);
+  } catch (err) {
+    if (err.code === "P2002") {
+      return res.status(409).json({ error: "A delivery zone for that PIN/prefix already exists." });
+    }
+    console.error("Create delivery zone error:", err.message);
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+router.put("/delivery-zones/:id", async (req, res) => {
+  try {
+    const { prefix, city, tier, etaLabel, isServiceable } = req.body;
+    const data = {};
+    if (prefix !== undefined) {
+      const cleanPrefix = String(prefix).trim();
+      if (!/^[1-9][0-9]{2}([0-9]{3})?$/.test(cleanPrefix)) {
+        return res.status(400).json({ error: "PIN prefix must be 3 or 6 digits (cannot start with 0)." });
+      }
+      data.prefix = cleanPrefix;
+    }
+    if (city !== undefined) data.city = String(city).trim();
+    if (tier !== undefined) {
+      if (!VALID_TIERS.includes(tier)) {
+        return res.status(400).json({ error: `Invalid tier. Must be one of: ${VALID_TIERS.join(", ")}` });
+      }
+      data.tier = tier;
+    }
+    if (etaLabel !== undefined) data.etaLabel = String(etaLabel).trim();
+    if (isServiceable !== undefined) data.isServiceable = Boolean(isServiceable);
+
+    const zone = await prisma.deliveryZone.update({
+      where: { id: req.params.id },
+      data,
+    });
+    res.json(zone);
+  } catch (err) {
+    if (err.code === "P2002") {
+      return res.status(409).json({ error: "A delivery zone for that PIN/prefix already exists." });
+    }
+    console.error("Update delivery zone error:", err.message);
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+router.delete("/delivery-zones/:id", async (req, res) => {
+  try {
+    await prisma.deliveryZone.delete({ where: { id: req.params.id } });
+    res.status(204).send();
+  } catch (err) {
+    console.error("Delete delivery zone error:", err.message);
     res.status(500).json({ error: "Server error" });
   }
 });

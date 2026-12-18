@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from "react";
-import { MagnifyingGlass, X, Faders, FunnelSimple } from "@phosphor-icons/react";
+import React, { useState, useEffect, useCallback, useRef } from "react";
+import { MagnifyingGlass, X, Faders, FunnelSimple, WarningCircle } from "@phosphor-icons/react";
 import { API } from "../utils/theme";
 import ProductCard from "../components/ProductCard";
 import { ProductCardSkeleton } from "../components/ui/Skeleton";
@@ -7,7 +7,6 @@ import EmptyState from "../components/ui/EmptyState";
 import Button from "../components/ui/Button";
 
 export default function ListingPage({
-  setPage,
   setSelectedProduct,
   onAddToCart,
   categoryData,
@@ -15,82 +14,111 @@ export default function ListingPage({
   toggleWishlist,
   selectedCat,
   setSelectedCat,
+  filters,
+  setFilters,
+  searchInputRef,
 }) {
   const dynamicCategories = ["All", ...categoryData.map((c) => c.name)];
-  const [search, setSearch] = useState("");
-  const [sort, setSort] = useState("popular");
-  const [rxFilter, setRxFilter] = useState(false);
-  const [inStockFilter, setInStockFilter] = useState(false);
-  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
+  const search = filters?.search || "";
+  const sort = filters?.sort || "popular";
+  const rxFilter = Boolean(filters?.rxFilter);
+  const inStockFilter = Boolean(filters?.inStockFilter);
 
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const [products, setProducts] = useState([]);
   const [totalCount, setTotalCount] = useState(0);
   const [currentPage, setCurrentPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [loading, setLoading] = useState(false);
+  const [fetchError, setFetchError] = useState(null);
 
-  const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState(search);
+  const restoredScrollRef = useRef(false);
+
   useEffect(() => {
-    const handler = setTimeout(() => setDebouncedSearch(search), 300);
+    const handler = setTimeout(() => setDebouncedSearch(search), 260);
     return () => clearTimeout(handler);
   }, [search]);
 
-  const fetchFilteredProducts = (pageNum = 1) => {
-    setLoading(true);
-    const query = new URLSearchParams({
-      page: pageNum,
-      limit: 12,
-      sort,
-      ...(debouncedSearch && { search: debouncedSearch }),
-      ...(selectedCat !== "All" && { category: selectedCat }),
-      ...(rxFilter && { rxFilter: "true" }),
-      ...(inStockFilter && { inStockFilter: "true" }),
-    });
-
-    fetch(`${API}/api/products?${query}`)
-      .then((res) => res.json())
-      .then((data) => {
-        const formatted = (data.products || [])
-          .map((p) => ({
-            ...p,
-            tags: [p.prescriptionRequired ? "Rx Only" : "OTC"],
-            prescription: p.prescriptionRequired,
-          }))
-          .filter((p) => p.isActive !== false);
-
-        if (pageNum === 1) {
-          setProducts(formatted);
-        } else {
-          setProducts((prev) => {
-            const newProducts = formatted.filter((newP) => !prev.some((p) => p.id === newP.id));
-            return [...prev, ...newProducts];
-          });
-        }
-        setTotalCount(data.total || formatted.length);
-        setCurrentPage(data.page || 1);
-        setTotalPages(data.totalPages || 1);
-      })
-      .catch(console.error)
-      .finally(() => setLoading(false));
+  const updateFilter = (patch) => {
+    setFilters((prev) => ({ ...prev, ...patch }));
   };
 
+  const fetchFilteredProducts = useCallback(
+    (pageNum = 1, signal) => {
+      setLoading(true);
+      setFetchError(null);
+
+      const query = new URLSearchParams({
+        page: pageNum,
+        limit: 12,
+        sort,
+        ...(debouncedSearch.trim() && { search: debouncedSearch.trim() }),
+        ...(selectedCat !== "All" && { category: selectedCat }),
+        ...(rxFilter && { rxFilter: "true" }),
+        ...(inStockFilter && { inStockFilter: "true" }),
+      });
+
+      fetch(`${API}/api/products?${query}`, { signal })
+        .then((res) => {
+          if (!res.ok) throw new Error("Failed to load medicines");
+          return res.json();
+        })
+        .then((data) => {
+          const formatted = (data.products || [])
+            .map((p) => ({
+              ...p,
+              tags: [p.prescriptionRequired ? "Rx Only" : "OTC"],
+              prescription: p.prescriptionRequired,
+            }))
+            .filter((p) => p.isActive !== false);
+
+          if (pageNum === 1) {
+            setProducts(formatted);
+          } else {
+            setProducts((prev) => {
+              const newProducts = formatted.filter((newP) => !prev.some((p) => p.id === newP.id));
+              return [...prev, ...newProducts];
+            });
+          }
+          setTotalCount(data.total || formatted.length);
+          setCurrentPage(data.page || 1);
+          setTotalPages(data.totalPages || 1);
+
+          if (pageNum === 1 && !restoredScrollRef.current && filters?.scrollY > 0) {
+            restoredScrollRef.current = true;
+            requestAnimationFrame(() => window.scrollTo({ top: filters.scrollY, behavior: "auto" }));
+          }
+        })
+        .catch((err) => {
+          if (err.name === "AbortError") return;
+          console.error(err);
+          setFetchError(err.message || "Unable to fetch medicines.");
+        })
+        .finally(() => {
+          if (!signal?.aborted) setLoading(false);
+        });
+    },
+    [debouncedSearch, selectedCat, rxFilter, inStockFilter, sort, filters?.scrollY]
+  );
+
   useEffect(() => {
-    fetchFilteredProducts(1);
-  }, [debouncedSearch, selectedCat, rxFilter, inStockFilter, sort]);
+    const controller = new AbortController();
+    fetchFilteredProducts(1, controller.signal);
+    return () => controller.abort();
+  }, [fetchFilteredProducts]);
 
   const hasActiveFilters = selectedCat !== "All" || rxFilter || inStockFilter || Boolean(search);
 
   const clearAllFilters = () => {
     setSelectedCat("All");
-    setRxFilter(false);
-    setInStockFilter(false);
-    setSearch("");
+    setFilters({ search: "", sort: "popular", rxFilter: false, inStockFilter: false, scrollY: 0 });
   };
 
   const renderFiltersPanel = () => (
     <div className="space-y-6">
       <div>
-        <div className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-3">
+        <div className="text-xs font-bold uppercase tracking-wider text-slate-600 mb-3">
           Therapeutic Class
         </div>
         <div className="space-y-1" role="radiogroup" aria-label="Therapeutic Class">
@@ -100,7 +128,7 @@ export default function ListingPage({
               <label
                 key={cat}
                 className={[
-                  "flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm cursor-pointer transition-colors",
+                  "flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm cursor-pointer transition-colors min-h-[40px]",
                   active
                     ? "bg-emerald-50 text-green-800 font-semibold"
                     : "text-slate-700 hover:bg-slate-100",
@@ -124,24 +152,24 @@ export default function ListingPage({
       </div>
 
       <div className="border-t border-slate-200 pt-5">
-        <div className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-3">
+        <div className="text-xs font-bold uppercase tracking-wider text-slate-600 mb-3">
           Dispensing Filters
         </div>
         <div className="space-y-2">
-          <label className="flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm text-slate-700 hover:bg-slate-100 cursor-pointer">
+          <label className="flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm text-slate-700 hover:bg-slate-100 cursor-pointer min-h-[40px]">
             <input
               type="checkbox"
               checked={rxFilter}
-              onChange={(e) => setRxFilter(e.target.checked)}
+              onChange={(e) => updateFilter({ rxFilter: e.target.checked })}
               className="h-4 w-4 rounded accent-green-700"
             />
             <span>Prescription Only (Rx)</span>
           </label>
-          <label className="flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm text-slate-700 hover:bg-slate-100 cursor-pointer">
+          <label className="flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm text-slate-700 hover:bg-slate-100 cursor-pointer min-h-[40px]">
             <input
               type="checkbox"
               checked={inStockFilter}
-              onChange={(e) => setInStockFilter(e.target.checked)}
+              onChange={(e) => updateFilter({ inStockFilter: e.target.checked })}
               className="h-4 w-4 rounded accent-green-700"
             />
             <span>In Stock Only</span>
@@ -161,12 +189,8 @@ export default function ListingPage({
 
   return (
     <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-8">
-      {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-6">
         <div>
-          <div className="font-mono text-xs font-bold uppercase tracking-wider text-green-700 mb-1">
-            Dispensary Formulary
-          </div>
           <h1 className="font-heading text-3xl font-bold text-slate-900">
             {selectedCat === "All" ? "All Medicines" : selectedCat}
           </h1>
@@ -182,7 +206,7 @@ export default function ListingPage({
             <button
               type="button"
               onClick={() => setSelectedCat("All")}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-green-800 hover:bg-emerald-100"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-green-800 hover:bg-emerald-100 min-h-[40px]"
             >
               Category: {selectedCat}
               <X size={13} weight="bold" aria-hidden="true" />
@@ -191,7 +215,7 @@ export default function ListingPage({
           <button
             type="button"
             onClick={() => setMobileFiltersOpen((v) => !v)}
-            className="lg:hidden inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-semibold text-slate-800"
+            className="lg:hidden inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-semibold text-slate-800 min-h-[44px]"
           >
             <Faders size={16} weight="bold" aria-hidden="true" />
             Filters
@@ -199,7 +223,6 @@ export default function ListingPage({
         </div>
       </div>
 
-      {/* Mobile Filter Drawer */}
       {mobileFiltersOpen && (
         <div className="lg:hidden mb-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
           <div className="flex items-center justify-between mb-4">
@@ -211,7 +234,7 @@ export default function ListingPage({
               type="button"
               onClick={() => setMobileFiltersOpen(false)}
               aria-label="Close filters"
-              className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100"
+              className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100"
             >
               <X size={18} weight="bold" aria-hidden="true" />
             </button>
@@ -221,35 +244,33 @@ export default function ListingPage({
       )}
 
       <div className="flex flex-col lg:flex-row gap-6 items-start">
-        {/* Desktop Sticky Sidebar */}
         <aside className="hidden lg:block w-64 shrink-0 sticky top-22 rounded-2xl border border-slate-200 bg-white p-5">
           {renderFiltersPanel()}
         </aside>
 
-        {/* Main Content */}
         <div className="flex-1 min-w-0 w-full">
-          {/* Toolbar */}
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 mb-5">
             <div className="relative flex-1 max-w-md">
               <MagnifyingGlass
                 size={18}
-                className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"
+                className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500"
                 aria-hidden="true"
               />
               <input
+                ref={searchInputRef}
                 type="search"
-                aria-label="Search medicines"
-                placeholder="Search medicine name (e.g. Dolo, Metformin)..."
+                aria-label="Search medicines by name, salt, or brand (press / to focus)"
+                placeholder="Search medicine, active salt, or brand... (/)"
                 value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                className="w-full rounded-xl border border-slate-300 bg-white pl-10 pr-9 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-sky-700 focus:outline-none focus:ring-2 focus:ring-sky-700/20"
+                onChange={(e) => updateFilter({ search: e.target.value })}
+                className="w-full rounded-xl border border-slate-300 bg-white pl-10 pr-10 py-2.5 text-sm text-slate-900 placeholder:text-slate-500 focus:border-sky-700 focus:outline-none focus:ring-2 focus:ring-sky-700/20"
               />
               {search && (
                 <button
                   type="button"
-                  onClick={() => setSearch("")}
+                  onClick={() => updateFilter({ search: "" })}
                   aria-label="Clear search"
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md p-1 text-slate-400 hover:text-slate-700"
+                  className="absolute right-1.5 top-1/2 -translate-y-1/2 inline-flex h-9 w-9 sm:h-8 sm:w-8 items-center justify-center rounded-md text-slate-500 hover:text-slate-800 hover:bg-slate-100"
                 >
                   <X size={15} weight="bold" aria-hidden="true" />
                 </button>
@@ -263,8 +284,8 @@ export default function ListingPage({
               <select
                 id="sort-select"
                 value={sort}
-                onChange={(e) => setSort(e.target.value)}
-                className="rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-800 focus:border-sky-700 focus:outline-none focus:ring-2 focus:ring-sky-700/20"
+                onChange={(e) => updateFilter({ sort: e.target.value })}
+                className="w-full sm:w-auto rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-800 focus:border-sky-700 focus:outline-none focus:ring-2 focus:ring-sky-700/20 min-h-[44px] sm:min-h-[40px]"
               >
                 <option value="popular">Sort: Most Popular</option>
                 <option value="rating">Sort: Top Rated</option>
@@ -275,7 +296,15 @@ export default function ListingPage({
             </div>
           </div>
 
-          {loading && products.length === 0 ? (
+          {fetchError ? (
+            <EmptyState
+              icon={<WarningCircle size={28} weight="duotone" className="text-red-600" aria-hidden="true" />}
+              title="Could not load medicines"
+              description={fetchError}
+              actionLabel="Retry"
+              onAction={() => fetchFilteredProducts(1)}
+            />
+          ) : loading && products.length === 0 ? (
             <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
               {Array.from({ length: 6 }).map((_, idx) => (
                 <ProductCardSkeleton key={idx} />
@@ -294,11 +323,9 @@ export default function ListingPage({
               {products.map((p) => (
                 <ProductCard
                   key={p.id}
+                  headingLevel="h2"
                   product={p}
-                  onClick={() => {
-                    setSelectedProduct(p);
-                    setPage("detail");
-                  }}
+                  onClick={() => setSelectedProduct(p)}
                   onAddToCart={onAddToCart}
                   isWishlisted={wishlist?.some((w) => w.id === p.id)}
                   onToggleWishlist={() => toggleWishlist(p)}
@@ -307,7 +334,7 @@ export default function ListingPage({
             </div>
           )}
 
-          {currentPage < totalPages && (
+          {currentPage < totalPages && !fetchError && (
             <div className="mt-8 text-center">
               <Button
                 variant="outline"

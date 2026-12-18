@@ -19,13 +19,13 @@ const VARIANT_CLASSES = {
 };
 
 const SIZE_CLASSES = {
-  sm: "px-3 py-1.5 text-xs rounded-lg gap-1.5 min-h-[34px]",
-  md: "px-4 py-2.5 text-sm rounded-lg gap-2 min-h-[40px]",
+  sm: "px-3 py-2 text-xs rounded-lg gap-1.5 min-h-[44px] sm:min-h-[36px]",
+  md: "px-4 py-2.5 text-sm rounded-lg gap-2 min-h-[44px] sm:min-h-[40px]",
   lg: "px-5 py-3 text-sm rounded-xl gap-2 min-h-[44px]",
 };
 
 /**
- * Accessible clinical action button with consistent loading and disabled states.
+ * Accessible clinical action button with consistent loading, disabled, and touch-target states.
  */
 export default function Button({
   children,
@@ -61,4 +61,3 @@ export default function Button({
     </button>
   );
 }
-

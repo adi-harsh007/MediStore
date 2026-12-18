@@ -118,6 +118,99 @@ const PRODUCTS = [
   { name: "Simvastatin 20mg (Simvotin 20)", category: "Cholesterol", price: 118, originalPrice: 145, stock: 0, icon: "❤️", color: "#FFF7ED", description: "Classic statin for lowering total cholesterol and triglycerides.", dosage: "1 tablet once daily in the evening", prescriptionRequired: true, inStock: false, manufacturer: "Sun Pharma" },
 ];
 
+const DELIVERY_ZONES = [
+  { prefix: "110", city: "New Delhi NCR", tier: "EXPRESS", etaLabel: "2–4 hrs Metro Express", isServiceable: true },
+  { prefix: "122", city: "Gurugram NCR", tier: "EXPRESS", etaLabel: "2–4 hrs Metro Express", isServiceable: true },
+  { prefix: "201", city: "Noida / Ghaziabad NCR", tier: "EXPRESS", etaLabel: "2–4 hrs Metro Express", isServiceable: true },
+  { prefix: "400", city: "Mumbai Metro", tier: "EXPRESS", etaLabel: "2–4 hrs Metro Express", isServiceable: true },
+  { prefix: "411", city: "Pune Metro", tier: "EXPRESS", etaLabel: "2–4 hrs Metro Express", isServiceable: true },
+  { prefix: "500", city: "Hyderabad Metro", tier: "EXPRESS", etaLabel: "2–4 hrs Metro Express", isServiceable: true },
+  { prefix: "560", city: "Bengaluru Metro", tier: "EXPRESS", etaLabel: "2–4 hrs Metro Express", isServiceable: true },
+  { prefix: "600", city: "Chennai Metro", tier: "EXPRESS", etaLabel: "2–4 hrs Metro Express", isServiceable: true },
+  { prefix: "700", city: "Kolkata Metro", tier: "EXPRESS", etaLabel: "2–4 hrs Metro Express", isServiceable: true },
+  { prefix: "380", city: "Ahmedabad Metro", tier: "EXPRESS", etaLabel: "2–4 hrs Metro Express", isServiceable: true },
+  { prefix: "302", city: "Jaipur", tier: "STANDARD", etaLabel: "Next-Day Dispatch", isServiceable: true },
+  { prefix: "226", city: "Lucknow", tier: "STANDARD", etaLabel: "1–2 Business Days", isServiceable: true },
+  { prefix: "452", city: "Indore", tier: "STANDARD", etaLabel: "1–2 Business Days", isServiceable: true },
+  { prefix: "682", city: "Kochi", tier: "STANDARD", etaLabel: "1–2 Business Days", isServiceable: true },
+];
+
+function buildClinicalMetadata(p, idx) {
+  const lower = p.name.toLowerCase();
+  const isColdChain = lower.includes("insulin") || lower.includes("glargine") || lower.includes("probiotic") || lower.includes("enterogermina");
+  const isTopical = lower.includes("gel") || lower.includes("ointment") || lower.includes("lotion") || lower.includes("spray") || lower.includes("drops");
+
+  const categoryDefaults = {
+    "Pain Relief": {
+      composition: p.name.split("(")[0].trim(),
+      storageInstructions: isTopical
+        ? "Store below 25°C with cap tightly closed; for external use only."
+        : "Store in a cool, dry place below 30°C away from direct moisture.",
+      contraindications: p.prescriptionRequired
+        ? "Avoid in active peptic ulcer, severe renal/hepatic impairment, or NSAID hypersensitivity. Consult physician if pregnant."
+        : "Do not exceed recommended daily dose. Consult a doctor if symptoms persist beyond 3 days.",
+    },
+    "Vitamins": {
+      composition: p.name.split("(")[0].trim(),
+      storageInstructions: "Store below 25°C in a dry place away from direct sunlight.",
+      contraindications: "Do not exceed stated daily intake. Consult a clinician before combining high-dose fat-soluble vitamins.",
+    },
+    "Antibiotics": {
+      composition: p.name.split("(")[0].trim(),
+      storageInstructions: isTopical
+        ? "Keep tube tightly sealed below 25°C; do not freeze."
+        : "Store below 25°C in original blister strip; protect from light and humidity.",
+      contraindications: "Complete the full prescribed course. Contraindicated in known beta-lactam, macrolide, or quinolone allergy.",
+    },
+    "Digestive": {
+      composition: p.name.split("(")[0].trim(),
+      storageInstructions: isColdChain
+        ? "Store in a cool place below 25°C; do not freeze or expose to heat."
+        : "Store below 30°C in a dry cabinet. Shake liquid suspensions well before use.",
+      contraindications: "Seek medical advice if severe abdominal pain, persistent vomiting, or blood in stool occurs.",
+    },
+    "Allergy": {
+      composition: p.name.split("(")[0].trim(),
+      storageInstructions: isTopical
+        ? "Store upright below 25°C. Discard nasal/ophthalmic drops 30 days after opening."
+        : "Store below 25°C away from moisture.",
+      contraindications: "May cause mild drowsiness in sensitive individuals; exercise caution before driving.",
+    },
+    "Diabetes": {
+      composition: p.name.split("(")[0].trim(),
+      storageInstructions: isColdChain
+        ? "Refrigerate unopened pens at 2°C–8°C. Do not freeze; protect from direct light."
+        : "Store in original moisture-resistant pack below 30°C.",
+      contraindications: "Monitor blood glucose regularly; risk of hypoglycemia when combined with insulin or sulfonylureas.",
+    },
+    "Cholesterol": {
+      composition: p.name.split("(")[0].trim(),
+      storageInstructions: "Store below 25°C in a dry place.",
+      contraindications: "Contraindicated in active liver disease or pregnancy. Report unexplained muscle pain promptly.",
+    },
+  };
+
+  const defaults = categoryDefaults[p.category] || {
+    composition: p.name,
+    storageInstructions: "Store in a cool, dry place below 25°C.",
+    contraindications: "Use strictly as directed by a licensed medical practitioner.",
+  };
+
+  const catCode = p.category.replace(/[^A-Z]/gi, "").slice(0, 2).toUpperCase();
+  const batchNumber = `MS-${catCode}-${String(2601 + idx)}`;
+  const expiryMonths = ["Mar 2027", "Jun 2027", "Sep 2027", "Dec 2027", "Mar 2028", "Jun 2028"];
+  const expiryDate = expiryMonths[idx % expiryMonths.length];
+
+  return {
+    ...p,
+    composition: p.composition || defaults.composition,
+    storageInstructions: p.storageInstructions || defaults.storageInstructions,
+    contraindications: p.contraindications || defaults.contraindications,
+    batchNumber: p.batchNumber || batchNumber,
+    expiryDate: p.expiryDate || expiryDate,
+  };
+}
+
 async function main() {
   console.log('Seeding database...');
 
@@ -147,8 +240,9 @@ async function main() {
   });
   const existingMap = new Map(existing.map((p) => [p.name, p.id]));
 
+  const enrichedProducts = PRODUCTS.map((p, idx) => buildClinicalMetadata(p, idx));
   const toCreate = [];
-  for (const p of PRODUCTS) {
+  for (const p of enrichedProducts) {
     const existingId = existingMap.get(p.name);
     if (existingId) {
       // Sync variable stock / metadata on existing seed items without duplicating
@@ -165,8 +259,22 @@ async function main() {
     await prisma.product.createMany({ data: toCreate });
   }
 
+  for (const zone of DELIVERY_ZONES) {
+    await prisma.deliveryZone.upsert({
+      where: { prefix: zone.prefix },
+      update: {
+        city: zone.city,
+        tier: zone.tier,
+        etaLabel: zone.etaLabel,
+        isServiceable: zone.isServiceable,
+      },
+      create: zone,
+    });
+  }
+
   const totalCount = await prisma.product.count();
-  console.log(`Seeding finished. Created ${toCreate.length} new products (total products: ${totalCount}).`);
+  const zoneCount = await prisma.deliveryZone.count();
+  console.log(`Seeding finished. Created ${toCreate.length} new products (total products: ${totalCount}, delivery zones: ${zoneCount}).`);
 }
 
 main()

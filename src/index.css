@@ -4,13 +4,6 @@
   --font-heading: "Figtree", -apple-system, BlinkMacSystemFont, sans-serif;
   --font-sans: "Noto Sans", -apple-system, BlinkMacSystemFont, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
-
-  --color-clinical-bg: #F8FAFC;
-  --color-clinical-surface: #FFFFFF;
-  --color-clinical-mint: #F0FDF4;
-  --color-clinical-primary: #15803D;
-  --color-clinical-primary-hover: #166534;
-  --color-clinical-secondary: #0369A1;
 }
 
 @layer base {

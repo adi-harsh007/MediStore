@@ -68,7 +68,7 @@ export default function MedicineArt({ category, name = "", variant = "card" }) {
   return (
     <div
       className={[
-        "relative w-full flex items-center justify-center overflow-hidden bg-gradient-to-br from-slate-50 via-white to-slate-100",
+        "relative w-full flex items-center justify-center overflow-hidden bg-slate-50",
         isDetail ? "h-full min-h-[320px]" : "h-36 border-b border-slate-200",
       ].join(" ")}
     >
@@ -82,16 +82,13 @@ export default function MedicineArt({ category, name = "", variant = "card" }) {
         }}
       />
 
-      {/* Crisp circular clinical emblem */}
+      {/* Crisp flat clinical emblem */}
       <div
         className={[
-          "relative flex items-center justify-center rounded-full border bg-white shadow-xs",
+          "relative flex items-center justify-center rounded-full border bg-white",
           isDetail ? "h-40 w-40" : "h-20 w-20",
         ].join(" ")}
-        style={{
-          borderColor: st.border,
-          boxShadow: `0 10px 28px ${st.accentRing}`,
-        }}
+        style={{ borderColor: st.border }}
       >
         <div
           className={[
@@ -107,7 +104,7 @@ export default function MedicineArt({ category, name = "", variant = "card" }) {
       {/* Formulation Tag */}
       <span
         className={[
-          "absolute font-mono font-semibold uppercase tracking-wider rounded-md border bg-white/95 text-slate-700",
+          "absolute font-mono font-semibold uppercase tracking-wider rounded-md border bg-white text-slate-700",
           isDetail ? "bottom-4 left-4 px-2.5 py-1 text-[11px]" : "bottom-2.5 left-3 px-2 py-0.5 text-[10px]",
         ].join(" ")}
         style={{ borderColor: st.border, color: st.color }}
